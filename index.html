@@ -18,7 +18,7 @@
 </head>
 <body data-tahap="pilih" data-tab="gerak">
 <header>
-  <h1>Gambar3D</h1>
+  <h1><a id="beranda" href="./" title="Kembali ke awal dan mulai dari nol">Gambar3D</a></h1>
   <ol id="langkah">
     <li class="aktif">Unggah</li><li>Periksa</li><li>Proses</li><li>Hasil 3D</li>
   </ol>
@@ -201,6 +201,7 @@
           <label class="cek"><input type="checkbox" name="tembus"> Tembus pandang</label>
           <button type="button" class="kedua" id="reset">Kembalikan setelan awal</button>
         </details>
+        <p class="anjuran awas" id="awas" role="status" hidden></p>
         <button class="utama" id="ok">OK, buat 3D</button>
       </form>
     </div>
@@ -252,10 +253,10 @@
 
   <div id="proses" hidden role="status">
     <div class="kartu">
-      <div class="putaran"></div>
-      <p id="teksProses">Memproses...</p>
-      <progress id="batang" max="100"></progress>
-      <p class="kecil">Pemakaian pertama mengunduh Python dan pustakanya, jadi lebih lama. <span id="waktu"></span></p>
+      <img class="kubus" src="ikon.svg" alt="" width="96" height="96">
+      <p>Sedang diproses…</p>
+      <!-- rincian proses sengaja tidak ditampilkan -->
+      <div hidden><p id="teksProses"></p><progress id="batang" max="100"></progress><span id="waktu"></span></div>
     </div>
   </div>
   <p id="pesan" role="alert" hidden></p>

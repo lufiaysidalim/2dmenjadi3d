@@ -101,15 +101,64 @@ def sendi_otomatis(alpha):
             leher_y = y
             break
 
-    # selangkangan: celah paling tinggi di bawah badan
+    # lengan terbentang (pose T/A): tinggi bahu dibaca dari batang lengan di samping badan
+    bahu_y = None
+
+    def batang_lengan(x):
+        """Tengah batang tipis paling atas pada kolom x (lengan yang terbentang), atau None."""
+        if not 0 <= x < W:
+            return None
+        ys_ = np.flatnonzero(mask[int(0.1 * H):int(0.5 * H), x]) + int(0.1 * H)
+        if not len(ys_):
+            return None
+        putus = np.flatnonzero(np.diff(ys_) > 1)
+        akhir = ys_[putus[0]] if len(putus) else ys_[-1]
+        tebal = akhir - ys_[0] + 1
+        return (ys_[0] + akhir) / 2 if tebal < 0.13 * H and akhir < 0.45 * H else None
+
+    tinggi_lengan = []
+    for tanda in (-1, 1):
+        dekat, jauh = (batang_lengan(int(cx + tanda * f * H)) for f in (0.19, 0.28))
+        # hanya lengan yang hampir mendatar (pose T), bukan pose A
+        if dekat is not None and jauh is not None and abs(dekat - jauh) < 0.055 * H:
+            tinggi_lengan.append(dekat)
+    if len(tinggi_lengan) == 2:
+        bahu_y = float(np.mean(tinggi_lengan)) + 0.01 * H
+        leher_y = int(np.clip(bahu_y - 0.05 * H, 0.1 * H, 0.34 * H))
+
+    # selangkangan: celah paling tinggi di bawah badan, dengan kaki di kiri dan kanannya
     calon = []
-    for x in range(max(0, cx - int(0.08 * W)), min(W, cx + int(0.08 * W) + 1)):
-        kosong = np.flatnonzero(~mask[int(0.4 * H):int(0.75 * H), x])
-        if len(kosong):
-            calon.append((int(0.4 * H) + kosong[0], x))
-    sel_y, sel_x = min(calon) if calon else (int(0.56 * H), cx)
+    jangkau, turun = int(0.16 * H), int(0.16 * H)
+    for x in range(max(0, cx - int(0.06 * H)), min(W, cx + int(0.06 * H) + 1)):
+        kiri, kanan = slice(max(0, x - jangkau), x), slice(x + 1, x + jangkau)
+        for y in np.flatnonzero(~mask[int(0.46 * H):int(0.78 * H), x]) + int(0.46 * H):
+            y = int(y)
+            # celah sungguhan: ada kaki di kedua sisi, dan keduanya masih berlanjut jauh ke bawah
+            if (mask[y, kiri].any() and mask[y, kanan].any()
+                    and mask[y + turun:, kiri].any() and mask[y + turun:, kanan].any()):
+                calon.append((y, x))
+                break
+    sel_y, sel_x = min(calon) if calon else (int(0.58 * H), cx)
     pinggul_y = int(np.clip(sel_y - 0.06 * H, 0.38 * H, 0.62 * H))
     px = int((cx + sel_x) / 2)
+    # garis pemisah kaki kiri/kanan: dibaca di daerah kaki (badan bisa miring terhadap telapak)
+    tengah_kaki, baris_kaki = [], []
+    for y in range(int(0.74 * H), int(0.92 * H)):
+        xs_ = np.flatnonzero(mask[y])
+        if len(xs_):
+            baris_kaki.append(y)
+            putus = np.flatnonzero(np.diff(xs_) > 1)
+            if len(putus):                       # dua kaki terpisah: tengah celah terlebar
+                k = putus[np.argmax(np.diff(xs_)[putus])]
+                tengah_kaki.append((xs_[k] + xs_[k + 1]) / 2)
+            else:
+                tengah_kaki.append((xs_[0] + xs_[-1]) / 2)
+    if len(baris_kaki) > 8:                      # garis miring: kaki pada badan yang berputar
+        miring, awal_x = np.polyfit(baris_kaki, tengah_kaki, 1)
+    else:
+        miring, awal_x = 0.0, float(sel_x)
+    belah = np.clip(miring * np.arange(H) + awal_x, 0, W - 1)
+    kolom = np.arange(W)[None, :]
 
     dada_y = leher_y + int(0.09 * H)
     a, b = _deret(mask[min(leher_y + int(0.07 * H), H - 1)], cx)
@@ -144,7 +193,7 @@ def sendi_otomatis(alpha):
                 for f in pecahan]
 
     for s, tanda in (("A", -1), ("B", 1)):
-        bahu = (cx + tanda * setengah * 0.78, leher_y + 0.06 * H)
+        bahu = (cx + tanda * setengah * 0.78, leher_y + 0.06 * H if bahu_y is None else bahu_y)
         sisi = (np.sign(g.yx[:, 1] - cx) == tanda) & (g.yx[:, 0] < 0.82 * H) & np.isfinite(jarak)
         sisi &= np.abs(g.yx[:, 1] - cx) > setengah * 0.8
         if sisi.any():
@@ -159,11 +208,7 @@ def sendi_otomatis(alpha):
         t[f"siku{s}"], t[f"tangan{s}"] = jalur(bahu, ujung, (0.46, 0.8))
 
         # --- kaki: titik terendah di masing-masing sisi ---
-        sisi_mask = mask.copy()
-        if tanda < 0:
-            sisi_mask[:, int(sel_x):] = False
-        else:
-            sisi_mask[:, :int(sel_x)] = False
+        sisi_mask = mask & ((kolom - belah[:, None]) * tanda > 0)
         sisi_mask[:pinggul_y] = False
         yy, xx = np.nonzero(sisi_mask)
         if len(yy):

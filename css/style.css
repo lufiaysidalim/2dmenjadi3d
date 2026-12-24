@@ -3,6 +3,7 @@
 html,body{margin:0}
 body{background:var(--bg);color:var(--teks);font:15px/1.45 system-ui,sans-serif;min-height:100dvh}
 h1{margin:0;font-size:1.2rem}
+h1 a{color:inherit;text-decoration:none;cursor:pointer}
 h2{font-size:1.02rem;margin:0}
 h3{font-size:.92rem;margin:4px 0 0}
 [hidden]{display:none!important}
@@ -85,9 +86,9 @@ body[data-tahap=hasil] #sambutan{display:none}
 #kanvasKuas{flex:1;min-height:0;width:100%;object-fit:contain;touch-action:none;cursor:crosshair}
 #proses{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
 #proses .kartu{max-width:360px;width:100%;align-items:center;text-align:center}
-#proses progress{width:100%}
-.putaran{width:44px;height:44px;border:4px solid var(--garis);border-top-color:var(--utama);border-radius:50%;animation:p 1s linear infinite}
-@keyframes p{to{transform:rotate(360deg)}}
+.kubus{animation:kubus 1.6s ease-in-out infinite}
+@keyframes kubus{0%,100%{transform:translateY(6px) scale(.92)}50%{transform:translateY(-8px) scale(1)}}
+@media (prefers-reduced-motion:reduce){.kubus{animation:none}}
 #pesan{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:620px;margin:0 auto;background:#7f1d1d;padding:12px;border-radius:10px;z-index:9;cursor:pointer}
 #pesan.info{background:#1e3a8a}
 #tab{display:none}
@@ -147,3 +148,5 @@ body[data-tahap=hasil] #sambutan{display:none}
   #sudut{gap:3px}
   #sudut button{font-size:.66rem;padding:7px 0}
 }
+#proses .kartu{padding-block:28px}
+.anjuran.awas{background:#f59e0b22;border-left-color:#f59e0b}

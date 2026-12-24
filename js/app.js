@@ -216,7 +216,21 @@ const bukaKuas = buatKuas(
   },
   () => gambarPotongan());
 
+// peringatan sebelum memproses bila foto tidak cocok dengan klasifikasi
+function periksaFoto() {
+  const p = utama(), a = $("#awas");
+  let teks = "";
+  if (jenis?.id === "OBJ-021") teks = "Untuk mobil, pilih kategori KENDARAAN → Mobil agar bentuknya benar.";
+  else if (p && ["kaki4", "ikan", "paus"].includes(jenis?.keluarga) && !jenis.ekor
+           && p.asli.width < p.asli.height * 0.95)
+    teks = "Foto ini tampaknya dari depan atau hewannya sedang duduk. Klasifikasi ini memerlukan foto dari samping "
+         + "dengan hewan berdiri; bila diteruskan, hasil 3D dan gerakannya akan rusak.";
+  a.textContent = teks;
+  a.hidden = !teks;
+}
+
 function gambarPotongan() {
+  periksaFoto();
   $("#petaPindai").replaceChildren();
   $("#potongan").replaceChildren(...potongan.map((p, i) => {
     const div = document.createElement("div");
@@ -228,7 +242,7 @@ function gambarPotongan() {
     const pilih = document.createElement("select");
     pilih.setAttribute("aria-label", "Tampak");
     for (const n of NAMA) pilih.add(new Option(LABEL[n], n, false, n === p.nama));
-    pilih.onchange = () => { p.nama = pilih.value; judul.textContent = "Tampak " + LABEL[p.nama].toLowerCase(); gambarTitik(); };
+    pilih.onchange = () => { p.nama = pilih.value; judul.textContent = "Tampak " + LABEL[p.nama].toLowerCase(); gambarTitik(); periksaFoto(); };
     const tombol = document.createElement("div");
     tombol.className = "tombol";
     for (const [label, aksi, judul] of [["⟳", "putar", "Putar"], ["⇋", "balik", "Balik"], ["🖌", "kuas", "Rapikan latar"], ["✕", "hapus", "Hapus"]]) {
@@ -641,5 +655,6 @@ buatKlasifikasi(baru => {
   if (baru) isiForm(saranBentuk(baru));
   isiPose();
   for (const p of potongan) delete p.titik;
+  periksaFoto();
   gambarTitik();
 }).then(k => { klasifikasi = k; }).catch(e => pesan("Data klasifikasi gagal dimuat: " + e.message));
