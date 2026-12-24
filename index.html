@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0f1522">
+<link rel="icon" href="ikon.svg" type="image/svg+xml">
+<link rel="icon" href="ikon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="ikon-180.png">
 <title>Gambar3D — 2D ke 3D (GLB)</title>
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">
@@ -117,6 +120,26 @@
         <label id="kotakKepala" hidden>Kepala objek menghadap ke
           <select id="kepala"><option value="kiri">Kiri gambar</option><option value="kanan">Kanan gambar</option></select>
         </label>
+        <div id="kotakSudut" hidden>
+          <label>Sudut foto mobil
+            <select id="sudutFoto">
+              <option value="depan34">Serong depan (depan agak ke samping)</option>
+              <option value="samping">Samping</option>
+              <option value="belakang34">Serong belakang</option>
+              <option value="depan">Lurus dari depan</option>
+              <option value="belakang">Lurus dari belakang</option>
+            </select>
+          </label>
+          <label>Hidung mobil menghadap
+            <select id="hidung"><option value="otomatis">Otomatis</option><option value="kiri">Kiri gambar</option><option value="kanan">Kanan gambar</option></select>
+          </label>
+        </div>
+        <label id="kotakSerong">Sudut foto
+          <select id="serong">
+            <option value="lurus">Lurus (sesuai anjuran di atas)</option>
+            <option value="kotak">Serong, benda berbentuk kotak (gedung, lemari, kardus)</option>
+          </select>
+        </label>
         <div id="infoJenis"></div>
       </section>
 
@@ -131,7 +154,7 @@
             <button type="button" class="kedua" data-kosong="pilihPose">Kosongkan</button></div>
         </fieldset>
         <details id="kotakTitik">
-          <summary>Periksa titik rangka (geser yang kurang pas)</summary>
+          <summary id="judulTitik">Periksa titik rangka (geser yang kurang pas)</summary>
           <canvas id="editorTitik" class="papan"></canvas>
           <button type="button" class="kedua" id="deteksiTitik">Deteksi ulang</button>
         </details>

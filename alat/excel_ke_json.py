@@ -97,6 +97,36 @@ PETA = {
 }
 
 
+# Tambahan di luar Excel: kategori KENDARAAN.
+# (nama klasifikasi, sub, contoh, keluarga, foto, gerakan, opsi templat)
+def _mobil(sub, contoh, jenis):
+    return ("Mobil", sub, contoh, "kendaraan", "serong", "Drive Steer Brake", dict(cetakan="mobil", jenis_mobil=jenis))
+
+
+KENDARAAN = [
+    _mobil("SUV", "Mobil, SUV, Rush, Terios, Fortuner, Pajero, jip", "suv"),
+    _mobil("MPV", "MPV, Avanza, Xenia, Innova, mobil keluarga", "mpv"),
+    _mobil("Hatchback", "Hatchback, city car, Brio, Yaris, Jazz", "hatchback"),
+    _mobil("Sedan", "Sedan, taksi", "sedan"),
+    _mobil("Pikap", "Pikap, pick up, mobil bak", "pikap"),
+    _mobil("Van atau minibus", "Van, minibus, angkot, Hiace", "van"),
+    ("Truk dan bus", "Truk boks atau bus", "Truk, bus, truk boks", "kendaraan", "serong", "Drive Steer Brake",
+     dict(cetakan="mobil", jenis_mobil="truk")),
+    ("Roda dua", "Motor dan sepeda", "Motor, sepeda, skuter", "kendaraan", "samping", "Drive Steer Brake", {}),
+    ("Udara", "Pesawat dan helikopter", "Pesawat, helikopter, drone", "statis", "samping", "Spin Lift Push", {}),
+    ("Air", "Kapal dan perahu", "Kapal, perahu", "statis", "samping", "Spin Lift Push", {}),
+    ("Rel", "Kereta", "Kereta, lokomotif, gerbong", "statis", "samping", "Spin Lift Push", {}),
+]
+
+
+def entri_kendaraan():
+    return [dict(id=f"KND-{n:03d}", l1="KENDARAAN", l2=l2, l3=l3, contoh=contoh,
+                 struktur="Badan dan roda" if opsi else "Satu benda kaku", gerak="Maju, belok, rem" if "Drive" in gerakan else "Diputar, diangkat, digeser",
+                 rig="Poros roda" if "Drive" in gerakan else "Statis", animasi="", catatan="",
+                 keluarga=keluarga, foto=foto, gerakan=gerakan.split(), **opsi)
+            for n, (l2, l3, contoh, keluarga, foto, gerakan, opsi) in enumerate(KENDARAAN, 1)]
+
+
 def main(sumber):
     baris = list(openpyxl.load_workbook(sumber)["Master Klasifikasi"].iter_rows(values_only=True))
     hasil = []
@@ -109,6 +139,7 @@ def main(sumber):
             id=teks(0), l1=teks(1), l2=teks(2), l3=teks(3), contoh=teks(4), struktur=teks(5),
             gerak=teks(6), rig=teks(7), animasi=teks(8), catatan=teks(9),
             **PETA.get(nomor, p("statis", "depan", "Spin"))))
+    hasil = entri_kendaraan() + hasil
     tujuan = Path(__file__).resolve().parent.parent / "data" / "klasifikasi.json"
     tujuan.write_text(json.dumps(hasil, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"{len(hasil)} entri -> {tujuan}")

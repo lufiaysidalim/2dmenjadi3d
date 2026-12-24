@@ -4,6 +4,7 @@ import cv2
 import numpy as np
 from scipy import ndimage
 
+import cetakan
 import gerak
 import mekanik
 import mesher
@@ -25,6 +26,8 @@ PRIMATA = ("Climb", "Swing", "Walk", "Hang", "Reach")
 def titik_editor(tampilan_depan, param):
     """Titik rangka otomatis pada foto utama, untuk ditampilkan dan digeser pengguna."""
     img, _ = mesher.rapatkan(tampilan_depan)
+    if param.get("cetakan"):
+        return cetakan.titik_editor(img, param)
     kel, opsi = param["keluarga"], param.get("opsi") or {}
     if kel in HUMANOID:
         sendi = rangka.sendi_otomatis(img[..., 3])
@@ -83,6 +86,8 @@ def bangun(tampilan, param=None, lapor=lambda teks, persen: None):
     p = dict(mesher.DEFAULT, **(param or {}))
     if "depan" not in tampilan:
         raise ValueError("Foto utama (tampak depan) wajib ada.")
+    if p.get("cetakan"):
+        return cetakan.bangun(tampilan, p, lapor)
     kel = p.get("keluarga", "statis")
     foto = p.get("foto", "depan")
     bergerak = bool(p.get("gerak", True))

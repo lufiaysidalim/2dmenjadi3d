@@ -33,9 +33,9 @@ def _segitiga(m):
 def glb(m):
     tri, uv = _segitiga(m)
     sisi = m["sisi"] if m["muka"].shape[1] == 3 else np.repeat(m["sisi"], 2)
-    # verteks dipisah hanya di sambungan antar petak tekstur
-    kunci = (tri * 8 + sisi[:, None]).ravel()       # 6 sisi foto + 2 tampak miring
-    _, pertama, indeks = np.unique(kunci, return_index=True, return_inverse=True)
+    # verteks dipisah hanya di sambungan tekstur (petak atau koordinat UV berbeda)
+    kunci = np.c_[tri.ravel(), np.repeat(sisi, 3), np.round(uv.reshape(-1, 2) * 65535)].astype(np.int64)
+    _, pertama, indeks = np.unique(kunci, axis=0, return_index=True, return_inverse=True)
     asal = tri.ravel()[pertama]
     pos = m["v"][asal].astype("<f4")
     nor = m["normal"][asal].astype("<f4")

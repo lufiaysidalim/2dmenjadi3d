@@ -4,6 +4,7 @@ const $ = s => document.querySelector(s);
 const ANJURAN = {
   depan: "Foto dari <b>depan</b>, lurus, seluruh objek terlihat.",
   samping: "Foto dari <b>samping</b> persis, seluruh badan terlihat, kaki tidak saling menempel.",
+  serong: "Foto <b>serong depan</b> (depan agak ke samping) paling baik: seluruh mobil terlihat, latar polos.",
   atas: "Foto dari <b>atas</b> tegak lurus, <b>kepala di bagian atas gambar</b>.",
 };
 const TAMBAHAN = {
@@ -61,6 +62,8 @@ export async function buatKlasifikasi(berubah) {
       ? ANJURAN[aktif.foto] + (TAMBAHAN[aktif.keluarga] ?? "")
       : "Pilih sampai sub-klasifikasi; anjuran sudut foto muncul di sini.";
     $("#kotakKepala").hidden = aktif?.foto !== "samping";
+    $("#kotakSudut").hidden = !aktif?.cetakan;
+    $("#kotakSerong").hidden = !!aktif?.cetakan;
     berubah(aktif);
   }
 

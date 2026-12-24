@@ -46,6 +46,17 @@ Pemakaian pertama butuh internet untuk mengunduh Python dan pustakanya.
 | atas | depan objek di bawah gambar |
 | bawah | depan objek di atas gambar |
 
+## Foto serong (mobil dan benda kotak)
+
+- **Mobil:** pilih kategori **KENDARAAN → Mobil**, lalu *Sudut foto mobil* (bawaan:
+  serong depan). Cetakan mobil (badan + 4 roda) dicocokkan ke foto, lalu foto
+  ditempelkan. Satu foto sudah cukup; potongan lain tidak dipakai.
+- **Gedung, lemari, kardus:** pilih *Sudut foto → Serong, benda berbentuk kotak*.
+- Bila tekstur meleset, geser titik di *Titik pencocokan foto*, lalu **Proses lagi**.
+- Sisi yang tidak terfoto dicerminkan; bagian yang tetap tak terlihat (misalnya
+  belakang mobil) diisi warna badan dan gambar tiruan, bukan bentuk asli mobil Anda.
+- Benda bebas (makhluk, orang) tetap memakai foto lurus sesuai anjuran.
+
 ## Tampak miring
 Foto sudut 3/4 dipakai untuk **tekstur** sisi yang tidak terlihat dari depan. Sudut
 kameranya dicari otomatis dari siluet. Objek dan posenya harus sama dengan foto depan;

@@ -22,7 +22,8 @@ flowchart TD
 | `js/deskripsi.js` | kata kunci deskripsi → setelan |
 | `js/viewer.js` | three.js: putar, sudut pandang, animasi |
 | `js/worker.js` | menjalankan Python (Pyodide) |
-| `data/klasifikasi.json` | 94 entri dari Excel: keluarga rangka, foto, gerakan |
+| `py/cetakan.py` | cetakan mobil/kotak untuk foto serong: cari sudut kamera, cocokkan, proyeksikan foto |
+| `data/klasifikasi.json` | 94 entri dari Excel + 11 entri KENDARAAN: keluarga rangka, foto, gerakan |
 | `py/pindai.py` | GrabCut, kontur, bayangan, peta pindai |
 | `py/views.py` | latar polos, pemisahan dan penamaan sisi |
 | `py/mesher.py` | volume 3D, mesh quad, tekstur |
@@ -84,7 +85,7 @@ roda dan roda gigi dicari dengan Hough circle. Semua titik bisa digeser.
 - Nama tampak ditebak dari ukuran potongan; "miring" harus dipilih sendiri.
 
 ## 6. Status uji
-- `tests/test_mesin.py` membangun model untuk semua 94 entri dari **siluet
+- `tests/test_mesin.py` membangun model untuk semua 105 entri dari **siluet
   buatan** dan memeriksa mesh tertutup serta setiap gerakan bergerak.
 - Antarmuka diuji di Chromium pada ukuran PC, HP tegak, dan HP mendatar.
 - Belum diuji di GitHub Pages sungguhan, di perangkat HP fisik, dan dengan foto

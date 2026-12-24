@@ -198,7 +198,7 @@ def klip_mekanik(k, keluarga, daftar, bagian):
                 if nama == "Steer":
                     b.putar = Rotation.from_rotvec(Y * 0.45 * np.sin(TAU * t)).as_matrix()
                 for p in bagian:
-                    putar(b, p, Z, sudut)
+                    putar(b, p, Z, sudut * p.get("arah", 1))
             return 2.5, 90, isi
 
         if keluarga == "jam":

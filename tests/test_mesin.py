@@ -30,7 +30,9 @@ for e in daftar:
     try:
         m = alur.bangun({"depan": contoh(e["keluarga"], opsi)},
                         dict(keluarga=e["keluarga"], foto=e["foto"], opsi=opsi, gerakan=e["gerakan"],
-                             poligon=3000, mutu=384, tekstur=512))
+                             poligon=3000, mutu=384, tekstur=512, topologi="quad", tinggi_cm=20,
+                             cetakan=e.get("cetakan"), jenis_mobil=e.get("jenis_mobil"),
+                             sudut="samping", kepala="kiri"))
         glb = export.glb(m)
         gltf = json.loads(glb[20:20 + struct.unpack("<I", glb[12:16])[0]])
         klip = [a["name"] for a in gltf.get("animations", [])]

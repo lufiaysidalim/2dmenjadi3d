@@ -305,13 +305,18 @@ function tambahLembar(sumber, alpha) {
 // ---------- titik rangka ----------
 const editor = buatEditorTitik($("#editorTitik"));
 const utama = () => potongan.find(p => p.nama === "depan");
+// foto serong: mobil memakai cetakan mobil, benda lain cetakan kotak
+const cetakan = () => jenis?.cetakan ?? ($("#serong").value === "kotak" ? "kotak" : null);
+const gerakanJenis = () => !jenis ? [] : cetakan() === "kotak" ? ["Spin", "Lift", "Push"] : jenis.gerakan;
 const paramJenis = () => ({
-  keluarga: jenis.keluarga, foto: jenis.foto, gerakan: jenis.gerakan, opsi: opsiTemplat(jenis),
-  kepala: $("#kepala").value,
+  keluarga: jenis.keluarga, foto: jenis.foto, gerakan: gerakanJenis(), opsi: opsiTemplat(jenis),
+  kepala: cetakan() === "mobil" ? $("#hidung").value : cetakan() ? "otomatis" : $("#kepala").value,
+  cetakan: cetakan(), jenis_mobil: jenis.jenis_mobil, sudut: $("#sudutFoto").value,
 });
+const kunciTitik = () => [jenis.id, $("#kepala").value, cetakan(), $("#sudutFoto").value, $("#hidung").value].join("|");
 
 async function siapkanTitik(p) {
-  const kunci = `${jenis.id}|${$("#kepala").value}`;
+  const kunci = kunciTitik();
   if (p.titik && p.kunciTitik === kunci) return;
   const teks = await panggil("titik", { rgba: rgba(p), w: p.asli.width, h: p.asli.height, param: JSON.stringify(paramJenis()) });
   p.titik = JSON.parse(teks);
@@ -320,7 +325,10 @@ async function siapkanTitik(p) {
 
 async function gambarTitik() {
   const p = utama();
-  const perlu = jenis && form.elements.gerak.checked && p && $("#kotakTitik").open;
+  $("#judulTitik").textContent = cetakan()
+    ? "Titik pencocokan foto (geser bila tekstur meleset, lalu proses lagi)"
+    : "Periksa titik rangka (geser yang kurang pas)";
+  const perlu = jenis && (cetakan() || form.elements.gerak.checked) && p && $("#kotakTitik").open;
   $("#editorTitik").hidden = !perlu;
   if (!perlu) return;
   try {
@@ -337,6 +345,8 @@ async function gambarTitik() {
 $("#kotakTitik").addEventListener("toggle", gambarTitik);
 form.elements.gerak.addEventListener("change", gambarTitik);
 $("#kepala").addEventListener("change", gambarTitik);
+for (const id of ["sudutFoto", "hidung"]) $("#" + id).addEventListener("change", gambarTitik);
+$("#serong").addEventListener("change", () => { isiPose(); gambarTitik(); });
 $("#deteksiTitik").onclick = () => { const p = utama(); if (p) { delete p.titik; gambarTitik(); } };
 
 // ---------- aturan ----------
@@ -390,13 +400,13 @@ document.querySelectorAll("[data-semua], [data-kosong]").forEach(b => b.onclick 
   $("#" + id).querySelectorAll("input").forEach(c => { c.checked = "semua" in b.dataset; });
 });
 function isiPose() {
-  const gerakan = jenis?.gerakan ?? [];
+  const gerakan = gerakanJenis();
   // benda statis tidak perlu pose; tetap bisa dicentang bila diinginkan
-  isiCentang($("#pilihPose"), gerakan, () => jenis.keluarga !== "statis");
+  isiCentang($("#pilihPose"), gerakan, () => jenis.keluarga !== "statis" && cetakan() !== "kotak");
   $("#kotakPose").hidden = !gerakan.length || !form.elements.gerak.checked;
 }
 form.elements.gerak.addEventListener("change", () => {
-  $("#kotakPose").hidden = !jenis?.gerakan.length || !form.elements.gerak.checked;
+  $("#kotakPose").hidden = !gerakanJenis().length || !form.elements.gerak.checked;
 });
 
 // ---------- 3. proses ----------
@@ -419,8 +429,9 @@ form.addEventListener("submit", async e => {
   langkah(3);
   await sibuk(async () => {
     const tampilan = dipakai.map(p => ({ nama: p.nama, w: p.asli.width, h: p.asli.height, rgba: rgba(p) }));
-    if (param.gerak) {
-      const p = utama();
+    const p = utama();
+    // pada cetakan, titik hanya dikirim bila sudah pernah dibuat (dan mungkin digeser)
+    if (cetakan() ? p.titik && p.kunciTitik === kunciTitik() : param.gerak) {
       await siapkanTitik(p);
       param.titik = structuredClone(p.titik.titik);
     }
@@ -436,6 +447,10 @@ form.addEventListener("submit", async e => {
     $("#judulAturan").after($("#kotakDeskripsi"));
     versi = riwayat.length - 1;
     tampilkanInfo();
+    if (param.cetakan) {                      // tampilkan titik pencocokan untuk dikoreksi
+      $("#kotakTitik").open = true;
+      gambarTitik();
+    }
     $("#judulAturan").textContent = "Ubah aturan, lalu proses lagi";
     $("#ok").textContent = "Proses lagi";
     scrollTo({ top: 0, behavior: "smooth" });
@@ -478,6 +493,9 @@ function tampilkanInfo() {
     `${j.l3} · ${s.polygon.toLocaleString("id")} ${s.jenis} · ${s.verteks.toLocaleString("id")} verteks · ` +
     `${s.segitiga_glb.toLocaleString("id")} segitiga di GLB · ${s.tertutup_rapat ? "tertutup rapat" : "ada celah"} · ` +
     `${x} × ${y} × ${z} cm · ${s.tulang} sendi · ${s.gerakan} gerakan · tampak: ${s.tampilan.map(n => LABEL[n]).join(", ")}`];
+  if (s.cetakan)
+    baris.push(`Cetakan ${s.cetakan.jenis}: garis luar cocok ${s.cetakan.cocok}%, sudut kamera ${Math.abs(s.cetakan.sudut)}°. ` +
+      `${s.cetakan.terfoto}% permukaan memakai foto (termasuk cerminannya); sisanya diisi warna dan gambar tiruan.`);
   if (s.siluet)
     baris.push(`Penyempurnaan: kecocokan garis luar ${s.siluet.awal}% → ${s.siluet.akhir}% (${s.siluet.putaran} putaran).`);
   for (const m of s.miring ?? [])
@@ -496,7 +514,8 @@ function tampilkanInfo() {
     b.onclick = async () => {
       versi = i;
       isiForm(r.param);
-      isiCentang($("#pilihPose"), r.jenis.gerakan, n => r.param.gerakan.includes(n));
+      $("#serong").value = r.param.cetakan === "kotak" ? "kotak" : "lurus";
+      isiCentang($("#pilihPose"), gerakanJenis(), n => r.param.gerakan.includes(n));
       $("#deskripsi").value = r.param.deskripsi;
       await viewer.muat(r.hasil.glb, r.hasil.garis, false);
       daftarPose();
@@ -547,7 +566,8 @@ async function gambarDariUrl(url) {
 }
 $("#simpanProyek").onclick = $("#simpanProyek2").onclick = () => {
   const data = {
-    aplikasi: "gambar3d", jenis: jenis?.id ?? null, kepala: $("#kepala").value, deskripsi: $("#deskripsi").value,
+    aplikasi: "gambar3d", jenis: jenis?.id ?? null, kepala: $("#kepala").value,
+    sudut: { sudutFoto: $("#sudutFoto").value, hidung: $("#hidung").value, serong: $("#serong").value }, deskripsi: $("#deskripsi").value,
     aturan: bacaForm(), pose: tercentang("pilihPose"),
     potongan: potongan.map(p => ({ nama: p.nama, asli: p.asli.toDataURL("image/png"), alpha: alphaKeGambar(p),
       titik: p.titik ?? null, kunciTitik: p.kunciTitik ?? null })),
@@ -573,9 +593,11 @@ $("#berkasProyek").onchange = async e => {
     }
     $("#kepala").value = data.kepala;
     if (data.jenis) klasifikasi.pilihId(data.jenis);
+    for (const [id, v] of Object.entries(data.sudut ?? {})) $("#" + id).value = v;
+    isiPose();
     isiForm(data.aturan);
     $("#deskripsi").value = data.deskripsi;
-    if (jenis) isiCentang($("#pilihPose"), jenis.gerakan, n => data.pose.includes(n));
+    if (jenis) isiCentang($("#pilihPose"), gerakanJenis(), n => data.pose.includes(n));
     potongan.splice(0, potongan.length, ...baru.map(([p, d]) => {
       if (d.titik) Object.assign(p, { titik: d.titik, kunciTitik: d.kunciTitik });
       return p;
