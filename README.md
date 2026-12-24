@@ -88,3 +88,10 @@ Edit Excel, sesuaikan tabel pemetaan di `alat/excel_ke_json.py`, lalu:
     python tests/test_mesin.py
 
 Rancangan dan batasan: [docs/RANCANGAN.md](docs/RANCANGAN.md) · Lisensi: [KREDIT.md](KREDIT.md)
+
+## Hewan berkaki empat dari foto depan
+
+Foto kucing, anjing, dan hewan lain yang tampak depan (berdiri atau duduk) memakai **cetakan hewan**: kepala dan wajah
+diambil dari foto, sedangkan badan, empat kaki, dan ekor dibentuk dari cetakan dengan warna bulu dari foto. Corak di
+badan dan proporsi kaki tidak bisa persis, karena tidak terlihat dari depan. Pilihan **Tampak foto hewan** bisa diubah
+bila deteksi otomatisnya keliru.

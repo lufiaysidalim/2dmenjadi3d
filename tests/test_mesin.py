@@ -21,18 +21,36 @@ KELUAR = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 if KELUAR:
     KELUAR.mkdir(parents=True, exist_ok=True)
 
+
+
+def hewan_depan():
+    """Siluet hewan duduk dilihat dari depan: kepala bertelinga di atas badan."""
+    a = np.zeros((420, 320, 4), np.uint8)
+    a[..., :3] = (215, 190, 160)
+    yy, xx = np.mgrid[0:420, 0:320]
+    mask = ((xx - 160) / 110) ** 2 + ((yy - 130) / 90) ** 2 <= 1
+    mask |= ((xx - 160) / 85) ** 2 + ((yy - 300) / 105) ** 2 <= 1
+    for x in (85, 235):
+        mask |= (np.abs(xx - x) < (yy - 10) * 0.4) & (yy < 90)
+    a[..., 3] = mask * 255
+    return a
+
+
 daftar = json.loads((DASAR / "data" / "klasifikasi.json").read_text(encoding="utf-8"))
+# hewan berkaki empat diuji dua kali: foto samping, dan foto depan (cetakan)
+daftar += [dict(e, cetakan="hewan") for e in daftar if e["keluarga"] == "kaki4"]
 gagal = []
 for e in daftar:
     opsi = {k: v for k, v in e.items()
             if k not in ("id", "l1", "l2", "l3", "contoh", "struktur", "gerak", "rig", "animasi", "catatan",
-                         "keluarga", "foto", "gerakan")}
+                         "keluarga", "foto", "gerakan", "cetakan")}
     try:
-        m = alur.bangun({"depan": contoh(e["keluarga"], opsi)},
+        gambar = hewan_depan() if e.get("cetakan") == "hewan" else contoh(e["keluarga"], opsi)
+        m = alur.bangun({"depan": gambar},
                         dict(keluarga=e["keluarga"], foto=e["foto"], opsi=opsi, gerakan=e["gerakan"],
                              poligon=3000, mutu=384, tekstur=512, topologi="quad", tinggi_cm=20,
                              cetakan=e.get("cetakan"), jenis_mobil=e.get("jenis_mobil"),
-                             sudut="samping", kepala="kiri"))
+                             sudut="samping", kepala="kiri", jenis_id=e["id"]))
         glb = export.glb(m)
         gltf = json.loads(glb[20:20 + struct.unpack("<I", glb[12:16])[0]])
         klip = [a["name"] for a in gltf.get("animations", [])]

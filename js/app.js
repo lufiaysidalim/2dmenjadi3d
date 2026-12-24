@@ -220,11 +220,14 @@ const bukaKuas = buatKuas(
 function periksaFoto() {
   const p = utama(), a = $("#awas");
   let teks = "";
-  if (jenis?.id === "OBJ-021") teks = "Untuk mobil, pilih kategori KENDARAAN → Mobil agar bentuknya benar.";
+  if (p && jenis?.keluarga === "kaki4" && cetakan() === "hewan")
+    teks = "Foto tampak depan: kepala diambil dari foto; badan, empat kaki, dan ekor dibentuk dari cetakan, "
+         + "dengan warna bulu dari foto.";
   else if (p && ["kaki4", "ikan", "paus"].includes(jenis?.keluarga) && !jenis.ekor
            && p.asli.width < p.asli.height * 0.95)
-    teks = "Foto ini tampaknya dari depan atau hewannya sedang duduk. Klasifikasi ini memerlukan foto dari samping "
-         + "dengan hewan berdiri; bila diteruskan, hasil 3D dan gerakannya akan rusak.";
+    teks = "Foto ini tampaknya dari depan. Klasifikasi ini memerlukan foto dari samping; "
+         + "bila diteruskan, hasil 3D dan gerakannya akan rusak.";
+  if (jenis?.keluarga === "kaki4") $("#kotakKepala").hidden = cetakan() === "hewan";
   a.textContent = teks;
   a.hidden = !teks;
 }
@@ -320,12 +323,19 @@ function tambahLembar(sumber, alpha) {
 const editor = buatEditorTitik($("#editorTitik"));
 const utama = () => potongan.find(p => p.nama === "depan");
 // foto serong: mobil memakai cetakan mobil, benda lain cetakan kotak
-const cetakan = () => jenis?.cetakan ?? ($("#serong").value === "kotak" ? "kotak" : null);
+const cetakan = () => jenis?.cetakan
+  ?? (jenis?.keluarga === "kaki4" ? (hewanDepan() ? "hewan" : null) : $("#serong").value === "kotak" ? "kotak" : null);
+// hewan berkaki empat: foto dari depan lebih tinggi daripada lebar, foto samping sebaliknya
+function hewanDepan() {
+  const pilih = $("#sudutHewan").value, p = utama();
+  if (pilih !== "auto") return pilih === "depan";
+  return !!p && !jenis.ekor && p.asli.width < p.asli.height * 0.95;
+}
 const gerakanJenis = () => !jenis ? [] : cetakan() === "kotak" ? ["Spin", "Lift", "Push"] : jenis.gerakan;
 const paramJenis = () => ({
   keluarga: jenis.keluarga, foto: jenis.foto, gerakan: gerakanJenis(), opsi: opsiTemplat(jenis),
   kepala: cetakan() === "mobil" ? $("#hidung").value : cetakan() ? "otomatis" : $("#kepala").value,
-  cetakan: cetakan(), jenis_mobil: jenis.jenis_mobil, sudut: $("#sudutFoto").value,
+  cetakan: cetakan(), jenis_mobil: jenis.jenis_mobil, sudut: $("#sudutFoto").value, jenis_id: jenis.id,
 });
 const kunciTitik = () => [jenis.id, $("#kepala").value, cetakan(), $("#sudutFoto").value, $("#hidung").value].join("|");
 
@@ -339,7 +349,9 @@ async function siapkanTitik(p) {
 
 async function gambarTitik() {
   const p = utama();
-  $("#judulTitik").textContent = cetakan()
+  $("#judulTitik").textContent = cetakan() === "hewan"
+    ? "Garis leher (geser bila kepala terpotong salah, lalu proses lagi)"
+    : cetakan()
     ? "Titik pencocokan foto (geser bila tekstur meleset, lalu proses lagi)"
     : "Periksa titik rangka (geser yang kurang pas)";
   const perlu = jenis && (cetakan() || form.elements.gerak.checked) && p && $("#kotakTitik").open;
@@ -360,6 +372,7 @@ $("#kotakTitik").addEventListener("toggle", gambarTitik);
 form.elements.gerak.addEventListener("change", gambarTitik);
 $("#kepala").addEventListener("change", gambarTitik);
 for (const id of ["sudutFoto", "hidung"]) $("#" + id).addEventListener("change", gambarTitik);
+$("#sudutHewan").addEventListener("change", () => { periksaFoto(); gambarTitik(); });
 $("#serong").addEventListener("change", () => { isiPose(); gambarTitik(); });
 $("#deteksiTitik").onclick = () => { const p = utama(); if (p) { delete p.titik; gambarTitik(); } };
 
@@ -507,7 +520,9 @@ function tampilkanInfo() {
     `${j.l3} · ${s.polygon.toLocaleString("id")} ${s.jenis} · ${s.verteks.toLocaleString("id")} verteks · ` +
     `${s.segitiga_glb.toLocaleString("id")} segitiga di GLB · ${s.tertutup_rapat ? "tertutup rapat" : "ada celah"} · ` +
     `${x} × ${y} × ${z} cm · ${s.tulang} sendi · ${s.gerakan} gerakan · tampak: ${s.tampilan.map(n => LABEL[n]).join(", ")}`];
-  if (s.cetakan)
+  if (s.cetakan?.jenis === "hewan")
+    baris.push(`Cetakan hewan: wajah dari foto (${s.cetakan.terfoto}% permukaan); badan, kaki, dan ekor dari cetakan.`);
+  else if (s.cetakan)
     baris.push(`Cetakan ${s.cetakan.jenis}: garis luar cocok ${s.cetakan.cocok}%, sudut kamera ${Math.abs(s.cetakan.sudut)}°. ` +
       `${s.cetakan.terfoto}% permukaan memakai foto (termasuk cerminannya); sisanya diisi warna dan gambar tiruan.`);
   if (s.siluet)
@@ -529,6 +544,7 @@ function tampilkanInfo() {
       versi = i;
       isiForm(r.param);
       $("#serong").value = r.param.cetakan === "kotak" ? "kotak" : "lurus";
+      if (r.param.keluarga === "kaki4") $("#sudutHewan").value = r.param.cetakan === "hewan" ? "depan" : "samping";
       isiCentang($("#pilihPose"), gerakanJenis(), n => r.param.gerakan.includes(n));
       $("#deskripsi").value = r.param.deskripsi;
       await viewer.muat(r.hasil.glb, r.hasil.garis, false);
@@ -581,7 +597,8 @@ async function gambarDariUrl(url) {
 $("#simpanProyek").onclick = $("#simpanProyek2").onclick = () => {
   const data = {
     aplikasi: "gambar3d", jenis: jenis?.id ?? null, kepala: $("#kepala").value,
-    sudut: { sudutFoto: $("#sudutFoto").value, hidung: $("#hidung").value, serong: $("#serong").value }, deskripsi: $("#deskripsi").value,
+    sudut: { sudutFoto: $("#sudutFoto").value, hidung: $("#hidung").value, serong: $("#serong").value,
+             sudutHewan: $("#sudutHewan").value }, deskripsi: $("#deskripsi").value,
     aturan: bacaForm(), pose: tercentang("pilihPose"),
     potongan: potongan.map(p => ({ nama: p.nama, asli: p.asli.toDataURL("image/png"), alpha: alphaKeGambar(p),
       titik: p.titik ?? null, kunciTitik: p.kunciTitik ?? null })),

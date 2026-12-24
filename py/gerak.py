@@ -325,6 +325,13 @@ def _graze(b, t, kel):
     ekor(b, t, 0.22)
 
 
+@gerak("Eat", 2.4, 40)
+def _eat(b, t, kel):
+    jongkok_kaki(b, 0.45)
+    kepala(b, 1.15 + 0.14 * np.sin(6 * TAU * t), 0.12, t, kali=3)
+    ekor(b, t, 0.18)
+
+
 @gerak("Sniff", 2.0, 40)
 def _sniff(b, t, kel):
     kepala(b, 0.9 + 0.09 * np.sin(8 * TAU * t), 0.5, t)

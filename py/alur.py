@@ -6,6 +6,7 @@ from scipy import ndimage
 
 import cetakan
 import gerak
+import hewan
 import mekanik
 import mesher
 import miring
@@ -26,6 +27,8 @@ PRIMATA = ("Climb", "Swing", "Walk", "Hang", "Reach")
 def titik_editor(tampilan_depan, param):
     """Titik rangka otomatis pada foto utama, untuk ditampilkan dan digeser pengguna."""
     img, _ = mesher.rapatkan(tampilan_depan)
+    if param.get("cetakan") == "hewan":
+        return hewan.titik_editor(img, param)
     if param.get("cetakan"):
         return cetakan.titik_editor(img, param)
     kel, opsi = param["keluarga"], param.get("opsi") or {}
@@ -86,6 +89,8 @@ def bangun(tampilan, param=None, lapor=lambda teks, persen: None):
     p = dict(mesher.DEFAULT, **(param or {}))
     if "depan" not in tampilan:
         raise ValueError("Foto utama (tampak depan) wajib ada.")
+    if p.get("cetakan") == "hewan":
+        return hewan.bangun(tampilan, p, lapor)
     if p.get("cetakan"):
         return cetakan.bangun(tampilan, p, lapor)
     kel = p.get("keluarga", "statis")

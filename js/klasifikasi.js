@@ -13,6 +13,7 @@ const TAMBAHAN = {
   burung: " Sayap <b>terbentang</b> ke kiri dan kanan.",
   gurita: " Lengan terurai ke bawah.",
   engsel: " Daun pintu menghadap kamera.",
+  kaki4: " Foto dari <b>depan</b> juga bisa: kepala diambil dari foto, badan dan kaki dibentuk dari cetakan.",
 };
 
 const unik = a => [...new Set(a)];
@@ -63,7 +64,8 @@ export async function buatKlasifikasi(berubah) {
       : "Pilih sampai sub-klasifikasi; anjuran sudut foto muncul di sini.";
     $("#kotakKepala").hidden = aktif?.foto !== "samping";
     $("#kotakSudut").hidden = !aktif?.cetakan;
-    $("#kotakSerong").hidden = !!aktif?.cetakan;
+    $("#kotakHewan").hidden = aktif?.keluarga !== "kaki4";
+    $("#kotakSerong").hidden = !!aktif?.cetakan || aktif?.keluarga === "kaki4";
     berubah(aktif);
   }
 

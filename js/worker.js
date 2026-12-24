@@ -12,7 +12,7 @@ async function siapkanPython() {
   lapor("Memuat pustaka NumPy, SciPy, OpenCV...", 6);
   await py.loadPackage(["numpy", "scipy", "opencv-python"]);
   for (const nama of ["views.py", "pindai.py", "mesher.py", "export.py", "rangka.py", "templat.py", "pose.py", "gerak.py",
-                     "mekanik.py", "properti.py", "miring.py", "cetakan.py", "ekspor_pose.py", "alur.py", "jembatan.py"]) {
+                     "mekanik.py", "properti.py", "miring.py", "cetakan.py", "hewan.py", "ekspor_pose.py", "alur.py", "jembatan.py"]) {
     const r = await fetch(new URL(`../py/${nama}`, import.meta.url));
     if (!r.ok) throw new Error(`File py/${nama} tidak ditemukan.`);
     py.FS.writeFile(nama, await r.text());
