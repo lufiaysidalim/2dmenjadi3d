@@ -1,0 +1,107 @@
+// Pilihan bertingkat dari data/klasifikasi.json (dibuat dari Excel).
+const $ = s => document.querySelector(s);
+
+const ANJURAN = {
+  depan: "Foto dari <b>depan</b>, lurus, seluruh objek terlihat.",
+  samping: "Foto dari <b>samping</b> persis, seluruh badan terlihat, kaki tidak saling menempel.",
+  atas: "Foto dari <b>atas</b> tegak lurus, <b>kepala di bagian atas gambar</b>.",
+};
+const TAMBAHAN = {
+  humanoid: " Pose A atau T: lengan dan kaki tidak menempel.",
+  primata: " Lengan dan kaki terentang, tidak menempel.",
+  burung: " Sayap <b>terbentang</b> ke kiri dan kanan.",
+  gurita: " Lengan terurai ke bawah.",
+  engsel: " Daun pintu menghadap kamera.",
+};
+
+const unik = a => [...new Set(a)];
+
+export async function buatKlasifikasi(berubah) {
+  const data = await (await fetch(new URL("../data/klasifikasi.json", import.meta.url))).json();
+  const pilih = [$("#l1"), $("#l2"), $("#l3")];
+  let aktif = null;
+
+  function isi(tingkat, pakai) {
+    const nilai = [pilih[0].value, pilih[1].value, pilih[2].value];
+    for (let i = tingkat; i < 3; i++) {
+      const cocok = data.filter(e => [e.l1, e.l2].slice(0, i).every((v, k) => v === pilih[k].value));
+      const opsi = unik(cocok.map(e => e["l" + (i + 1)]));
+      pilih[i].replaceChildren(...opsi.map(v => new Option(v, v)));
+      // hanya satu pilihan: langsung dipakai; lebih dari satu: minta pengguna memilih
+      if (opsi.length > 1 && !pakai) pilih[i].add(new Option("— pilih —", "", true, true), 0);
+      else pilih[i].value = pakai && opsi.includes(nilai[i]) ? nilai[i] : opsi[0];
+      pilih[i].disabled = opsi.length === 1;
+      if (!pilih[i].value) {
+        for (let j = i + 1; j < 3; j++) { pilih[j].replaceChildren(); pilih[j].disabled = true; }
+        break;
+      }
+    }
+    tampil();
+  }
+
+  function tampil() {
+    aktif = data.find(e => e.l1 === pilih[0].value && e.l2 === pilih[1].value && e.l3 === pilih[2].value) ?? null;
+    const info = $("#infoJenis");
+    info.replaceChildren();
+    if (aktif) {
+      for (const [judul, teks] of [["Contoh", aktif.contoh], ["Struktur", aktif.struktur], ["Gerak", aktif.gerak],
+                                   ["Rig", aktif.rig], ["Catatan", aktif.catatan]]) {
+        if (!teks) continue;
+        const div = document.createElement("div"), b = document.createElement("b");
+        b.textContent = judul + ": ";
+        div.append(b, teks);
+        info.append(div);
+      }
+      const cip = document.createElement("div");
+      cip.className = "cip";
+      cip.append(...aktif.gerakan.map(g => Object.assign(document.createElement("span"), { textContent: g })));
+      info.append(cip);
+    }
+    $("#anjuran").innerHTML = aktif
+      ? ANJURAN[aktif.foto] + (TAMBAHAN[aktif.keluarga] ?? "")
+      : "Pilih sampai sub-klasifikasi; anjuran sudut foto muncul di sini.";
+    $("#kotakKepala").hidden = aktif?.foto !== "samping";
+    berubah(aktif);
+  }
+
+  pilih[0].onchange = () => isi(1);
+  pilih[1].onchange = () => isi(2);
+  pilih[2].onchange = tampil;
+
+  // pencarian berdasarkan contoh objek
+  const kata = new Map();
+  for (const e of data)
+    for (const c of e.contoh.split(",").map(s => s.trim()).filter(Boolean))
+      if (!kata.has(c.toLowerCase())) kata.set(c.toLowerCase(), e);
+  $("#daftarContoh").append(...[...kata.keys()].sort().map(k => new Option(k)));
+  function pilihEntri(e) {
+    pilih[0].value = e.l1;
+    isi(1);
+    pilih[1].value = e.l2;
+    isi(2);
+    pilih[2].value = e.l3;
+    tampil();
+  }
+  $("#cari").addEventListener("change", ev => {
+    const t = ev.target.value.trim().toLowerCase();
+    if (!t) return;
+    const e = kata.get(t) ?? data.find(d => (d.contoh + " " + d.l3 + " " + d.l2).toLowerCase().includes(t));
+    if (e) pilihEntri(e);
+  });
+
+  isi(0);
+  return { ambil: () => aktif, data, pilihId: id => pilihEntri(data.find(e => e.id === id)) };
+}
+
+// bentuk awal yang disarankan: benda pipih/buatan tidak digembungkan seperti makhluk hidup
+const BENTUK_KELUARGA = { engsel: [0.1, 0.6], gigi: [0.1, 0.7], jam: [0.15, 0.7], geser: [0.2, 1], kunci: [0.2, 0.8],
+  konveyor: [0.3, 1], lipat: [0.3, 1], tuas: [0.3, 1], mesin: [0.3, 1], engkol: [0.4, 1], piston: [0.5, 1] };
+const BENTUK_KELOMPOK = { Arsitektur: [0.15, 1.2], Furnitur: [0.2, 1] };
+export function saranBentuk(e) {
+  const [bulat, tebal] = BENTUK_KELUARGA[e.keluarga] ?? BENTUK_KELOMPOK[e.l2] ?? [1, 1];
+  return { bulat, tebal };
+}
+
+// opsi tambahan templat (mis. ada ekor, jumlah sayap) = semua kunci selain kolom baku
+const BAKU = ["id", "l1", "l2", "l3", "contoh", "struktur", "gerak", "rig", "animasi", "catatan", "keluarga", "foto", "gerakan"];
+export const opsiTemplat = e => Object.fromEntries(Object.entries(e).filter(([k]) => !BAKU.includes(k)));

@@ -1,0 +1,623 @@
+import { bacaDeskripsi } from "./deskripsi.js";
+import { buatEditorTitik, buatKuas } from "./editor.js";
+import { buatKlasifikasi, opsiTemplat, saranBentuk } from "./klasifikasi.js";
+import { buatViewer } from "./viewer.js";
+
+const $ = s => document.querySelector(s);
+const NAMA = ["depan", "belakang", "kiri", "kanan", "atas", "bawah", "miring", "miring2", "abaikan"];
+const LABEL = { depan: "Depan (utama)", belakang: "Belakang", kiri: "Samping kiri", kanan: "Samping kanan",
+  atas: "Atas", bawah: "Bawah", miring: "Miring", miring2: "Miring 2", abaikan: "Abaikan" };
+const form = $("#aturan");
+
+const potongan = [];   // {asli, alpha, canvas, nama, titik, kunciTitik}
+const riwayat = [];    // {hasil, param, foto, jenis}
+let viewer = null, versi = -1, jenis = null, klasifikasi = null;
+
+// ---------- komunikasi dengan worker ----------
+const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+const tunggu = new Map();
+let nomor = 0;
+worker.onmessage = ({ data }) => {
+  if (data.tipe === "kemajuan") {
+    $("#teksProses").textContent = data.teks;
+    if (data.persen !== null) $("#batang").value = data.persen;
+    return;
+  }
+  const t = tunggu.get(data.id);
+  tunggu.delete(data.id);
+  if (data.tipe === "galat") t.gagal(new Error(data.pesan));
+  else t.ok(data.hasil);
+};
+worker.onerror = () => {
+  const galat = new Error("Mesin Python gagal dimuat. Buka lewat server web (GitHub Pages) dan cek koneksi internet.");
+  tunggu.forEach(t => t.gagal(galat));
+  tunggu.clear();
+};
+const panggil = (cmd, args) => new Promise((ok, gagal) => {
+  tunggu.set(++nomor, { ok, gagal });
+  worker.postMessage({ id: nomor, cmd, args });
+});
+
+// ---------- tampilan umum ----------
+function pesan(teks, info = false) {
+  const p = $("#pesan");
+  p.hidden = !teks;
+  p.textContent = teks || "";
+  p.classList.toggle("info", info);
+}
+$("#pesan").onclick = () => pesan("");
+function langkah(n) {
+  [...$("#langkah").children].forEach((li, i) => li.classList.toggle("aktif", i === n - 1));
+}
+function tahap(nama) {
+  document.body.dataset.tahap = nama;
+  langkah({ pilih: 1, periksa: 2, hasil: 4 }[nama]);
+}
+async function sibuk(tugas) {
+  pesan("");
+  $("#proses").hidden = false;
+  $("#teksProses").textContent = "Memproses...";
+  $("#batang").removeAttribute("value");
+  const mulai = Date.now();
+  const jam = setInterval(() => { $("#waktu").textContent = `Berjalan ${Math.round((Date.now() - mulai) / 1000)} detik.`; }, 1000);
+  $("#waktu").textContent = "";
+  try {
+    await tugas();
+  } catch (e) {
+    console.error(e);
+    pesan(e.message);
+  } finally {
+    clearInterval(jam);
+    $("#proses").hidden = true;
+  }
+}
+
+// ---------- gambar dan alpha ----------
+function kanvas(w, h) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  return c;
+}
+const piksel = c => c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, c.width, c.height);
+
+function potong(c, x, y, w, h) {
+  const k = kanvas(w, h);
+  k.getContext("2d").drawImage(c, x, y, w, h, 0, 0, w, h);
+  return k;
+}
+function potongAlpha(alpha, lebar, x, y, w, h) {
+  const a = new Uint8Array(w * h);
+  for (let j = 0; j < h; j++) a.set(alpha.subarray((y + j) * lebar + x, (y + j) * lebar + x + w), j * w);
+  return a;
+}
+// piksel RGBA = warna foto asli + alpha hasil pemisahan
+function rgba(p) {
+  const d = new Uint8Array(piksel(p.asli).data);
+  for (let i = 0; i < p.alpha.length; i++) d[i * 4 + 3] = p.alpha[i];
+  return d;
+}
+function segarkan(p) {
+  p.canvas = kanvas(p.asli.width, p.asli.height);
+  const img = new ImageData(new Uint8ClampedArray(rgba(p)), p.asli.width, p.asli.height);
+  p.canvas.getContext("2d").putImageData(img, 0, 0);
+  delete p.titik;
+}
+// kotak rapat di sekitar objek (sama dengan yang dipakai mesin Python)
+function kotakRapat(p) {
+  const w = p.asli.width;
+  let x0 = w, y0 = p.asli.height, x1 = -1, y1 = -1;
+  p.alpha.forEach((a, i) => {
+    if (a <= 127) return;
+    const x = i % w, y = (i / w) | 0;
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+  });
+  return [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
+}
+
+// ---------- 1. unggah ----------
+async function bacaGambar(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const sk = Math.min(1, 2048 / Math.max(bmp.width, bmp.height));
+  const c = kanvas(Math.round(bmp.width * sk), Math.round(bmp.height * sk));
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  return c;
+}
+
+async function pisahkanLatar(c) {
+  const d = piksel(c).data, w = c.width, h = c.height;
+  let tembus = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 250) tembus++;
+  if (tembus > 0.02 * w * h) {              // sudah transparan
+    const a = new Uint8Array(w * h);
+    for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
+    return { alpha: a, cara: "transparan" };
+  }
+  const metode = $("#metode").value;
+  const hasil = await panggil("latar", { rgba: new Uint8Array(d), w, h, isiCelah: $("#isiCelah").checked, metode });
+  if (!hasil) throw new Error(metode === "polos" ? "Background tidak polos. Pilih Otomatis atau Background rumit."
+                                               : "Objek tidak bisa dipisahkan dari background.");
+  return hasil;
+}
+
+function namaBebas(usul) {
+  const terpakai = new Set(potongan.map(p => p.nama));
+  if (usul !== "abaikan" && !terpakai.has(usul)) return usul;
+  // "miring" tidak pernah ditebak otomatis: hanya pengguna yang tahu
+  return NAMA.find(n => !n.startsWith("miring") && !terpakai.has(n)) ?? "abaikan";
+}
+
+function tambahPotongan(sumber, alpha, kotak, nama) {
+  const m = Math.round(0.06 * Math.max(kotak.w, kotak.h));      // sedikit ruang untuk koreksi kuas
+  const x = Math.max(0, kotak.x - m), y = Math.max(0, kotak.y - m);
+  const w = Math.min(sumber.width, kotak.x + kotak.w + m) - x, h = Math.min(sumber.height, kotak.y + kotak.h + m) - y;
+  const a = potongAlpha(alpha, sumber.width, x, y, w, h);
+  // buang objek tetangga yang ikut masuk ke margin
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++)
+      if (x + i < kotak.x || x + i >= kotak.x + kotak.w || y + j < kotak.y || y + j >= kotak.y + kotak.h) a[j * w + i] = 0;
+  const p = { asli: potong(sumber, x, y, w, h), alpha: a, nama };
+  segarkan(p);
+  potongan.push(p);
+}
+
+async function terima(files) {
+  const gambar = [...files].filter(f => f.type.startsWith("image/"));
+  if (!gambar.length) return pesan("Pilih file gambar.");
+  await sibuk(async () => {
+    for (const file of gambar) {
+      const c = await bacaGambar(file);
+      const { alpha, cara } = await pisahkanLatar(c);
+      const kotak = await panggil("pisahkan", { alpha, w: c.width, h: c.height, satukan: cara === "rumit" });
+      if (!kotak.length) throw new Error(`Tidak ada objek terdeteksi pada ${file.name}.`);
+      // nama file seperti "belakang.png" diutamakan
+      const kecil = file.name.toLowerCase();
+      const dariNama = NAMA.find(n => kecil.includes(n)) ?? (kecil.includes("samping") ? "kiri" : undefined);
+      for (const k of kotak) {
+        const usul = kotak.length === 1 ? (dariNama ?? (potongan.length ? "belakang" : "depan")) : k.nama;
+        tambahPotongan(c, alpha, k, namaBebas(usul));
+      }
+      tambahLembar(c, alpha);
+    }
+    gambarPotongan();
+    tampilkanPeriksa();
+  });
+}
+
+// ---------- 2. periksa ----------
+function ubah(p, aksi) {
+  const s = p.asli, w = s.width, h = s.height;
+  const putar = aksi === "putar";
+  const c = kanvas(putar ? h : w, putar ? w : h);
+  const x = c.getContext("2d");
+  if (putar) { x.translate(c.width, 0); x.rotate(Math.PI / 2); }
+  else { x.translate(c.width, 0); x.scale(-1, 1); }
+  x.drawImage(s, 0, 0);
+  const a = new Uint8Array(w * h);
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++)
+      a[putar ? i * h + (h - 1 - j) : j * w + (w - 1 - i)] = p.alpha[j * w + i];
+  p.asli = c;
+  p.alpha = a;
+  segarkan(p);
+}
+
+const bukaKuas = buatKuas(
+  async (p, tanda) => {
+    await sibuk(async () => {
+      const alpha = await panggil("rapikan", { rgba: new Uint8Array(piksel(p.asli).data), w: p.asli.width,
+        h: p.asli.height, alpha: p.alpha.slice(), kuas: tanda, isiCelah: $("#isiCelah").checked });
+      if (!alpha) throw new Error("Hasilnya kosong. Coret bagian yang ingin disimpan dengan warna hijau.");
+      p.alpha = alpha;
+      segarkan(p);
+    });
+  },
+  () => gambarPotongan());
+
+function gambarPotongan() {
+  $("#petaPindai").replaceChildren();
+  $("#potongan").replaceChildren(...potongan.map((p, i) => {
+    const div = document.createElement("div");
+    div.className = "potong";
+    const c = potong(p.canvas, 0, 0, p.canvas.width, p.canvas.height);
+    c.className = "papan";
+    const judul = document.createElement("strong");
+    judul.textContent = "Tampak " + LABEL[p.nama].toLowerCase();
+    const pilih = document.createElement("select");
+    pilih.setAttribute("aria-label", "Tampak");
+    for (const n of NAMA) pilih.add(new Option(LABEL[n], n, false, n === p.nama));
+    pilih.onchange = () => { p.nama = pilih.value; judul.textContent = "Tampak " + LABEL[p.nama].toLowerCase(); gambarTitik(); };
+    const tombol = document.createElement("div");
+    tombol.className = "tombol";
+    for (const [label, aksi, judul] of [["⟳", "putar", "Putar"], ["⇋", "balik", "Balik"], ["🖌", "kuas", "Rapikan latar"], ["✕", "hapus", "Hapus"]]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      b.title = judul;
+      b.setAttribute("aria-label", judul);
+      b.onclick = () => {
+        if (aksi === "kuas") return bukaKuas(p);
+        if (aksi === "hapus") potongan.splice(i, 1); else ubah(p, aksi);
+        gambarPotongan();
+      };
+      tombol.append(b);
+    }
+    div.append(judul, c, pilih, tombol);
+    return div;
+  }));
+  gambarTitik();
+}
+
+$("#pindai").onclick = () => sibuk(async () => {
+  const p = utama();
+  if (!p) throw new Error("Belum ada foto utama.");
+  $("#teksProses").textContent = "Memindai kontur, bagian, dan kedalaman...";
+  const peta = await panggil("peta", { rgba: rgba(p), w: p.asli.width, h: p.asli.height });
+  $("#petaPindai").replaceChildren(...peta.map(({ nama, png }) => {
+    const f = document.createElement("figure"), img = new Image(), t = document.createElement("figcaption");
+    img.src = URL.createObjectURL(new Blob([png], { type: "image/png" }));
+    img.alt = nama;
+    t.textContent = nama;
+    f.append(img, t);
+    return f;
+  }));
+});
+
+function tambahLembar(sumber, alpha) {
+  const c = potong(sumber, 0, 0, sumber.width, sumber.height);
+  c.className = "papan";
+  let awal = null;
+  const posisi = e => {
+    const r = c.getBoundingClientRect();
+    return [Math.max(0, Math.min(c.width, (e.clientX - r.left) * c.width / r.width)),
+            Math.max(0, Math.min(c.height, (e.clientY - r.top) * c.height / r.height))];
+  };
+  const ulang = () => {
+    const x = c.getContext("2d");
+    x.clearRect(0, 0, c.width, c.height);
+    x.drawImage(sumber, 0, 0);
+    return x;
+  };
+  c.onpointerdown = e => { awal = posisi(e); c.setPointerCapture(e.pointerId); };
+  c.onpointermove = e => {
+    if (!awal) return;
+    const [x1, y1] = posisi(e), x = ulang();
+    x.strokeStyle = "#3b82f6";
+    x.lineWidth = Math.max(3, c.width / 200);
+    x.strokeRect(awal[0], awal[1], x1 - awal[0], y1 - awal[1]);
+  };
+  c.onpointerup = e => {
+    if (!awal) return;
+    const [x1, y1] = posisi(e);
+    const x = Math.round(Math.min(awal[0], x1)), y = Math.round(Math.min(awal[1], y1));
+    const w = Math.round(Math.abs(x1 - awal[0])), h = Math.round(Math.abs(y1 - awal[1]));
+    awal = null;
+    ulang();
+    if (w < 20 || h < 20) return;
+    tambahPotongan(sumber, alpha, { x, y, w, h }, namaBebas("depan"));
+    gambarPotongan();
+  };
+  $("#lembar").append(c);
+}
+
+// ---------- titik rangka ----------
+const editor = buatEditorTitik($("#editorTitik"));
+const utama = () => potongan.find(p => p.nama === "depan");
+const paramJenis = () => ({
+  keluarga: jenis.keluarga, foto: jenis.foto, gerakan: jenis.gerakan, opsi: opsiTemplat(jenis),
+  kepala: $("#kepala").value,
+});
+
+async function siapkanTitik(p) {
+  const kunci = `${jenis.id}|${$("#kepala").value}`;
+  if (p.titik && p.kunciTitik === kunci) return;
+  const teks = await panggil("titik", { rgba: rgba(p), w: p.asli.width, h: p.asli.height, param: JSON.stringify(paramJenis()) });
+  p.titik = JSON.parse(teks);
+  p.kunciTitik = kunci;
+}
+
+async function gambarTitik() {
+  const p = utama();
+  const perlu = jenis && form.elements.gerak.checked && p && $("#kotakTitik").open;
+  $("#editorTitik").hidden = !perlu;
+  if (!perlu) return;
+  try {
+    await siapkanTitik(p);
+    if (!Object.keys(p.titik.titik).length) {
+      $("#editorTitik").hidden = true;
+      return pesan("Jenis ini tidak punya titik rangka: seluruh objek bergerak sebagai satu benda.", true);
+    }
+    editor.pasang(p.canvas, kotakRapat(p), p.titik);
+  } catch (e) {
+    pesan("Titik rangka gagal dideteksi: " + e.message);
+  }
+}
+$("#kotakTitik").addEventListener("toggle", gambarTitik);
+form.elements.gerak.addEventListener("change", gambarTitik);
+$("#kepala").addEventListener("change", gambarTitik);
+$("#deteksiTitik").onclick = () => { const p = utama(); if (p) { delete p.titik; gambarTitik(); } };
+
+// ---------- aturan ----------
+const ANGKA = ["tekstur", "mutu", "tinggi_cm", "putaran"];
+function bacaForm() {
+  const p = {};
+  for (const el of form.elements) {
+    if (!el.name || el.tagName === "OUTPUT") continue;
+    if (el.type === "checkbox") p[el.name] = el.checked;
+    else p[el.name] = el.type === "range" || ANGKA.includes(el.name) ? Number(el.value) : el.value;
+  }
+  return p;
+}
+function isiForm(p) {
+  for (const [k, v] of Object.entries(p)) {
+    const el = form.elements[k];
+    if (!el) continue;
+    if (el.type === "checkbox") el.checked = v; else el.value = v;
+  }
+  angka();
+}
+function angka() {
+  for (const r of form.querySelectorAll("input[type=range]")) r.parentElement.querySelector("output").value = r.value;
+}
+const awalForm = bacaForm();
+angka();
+form.addEventListener("input", e => { if (e.target.id !== "deskripsi") angka(); });
+$("#deskripsi").addEventListener("change", () => {
+  const { setelan, dikenali } = bacaDeskripsi($("#deskripsi").value);
+  isiForm(setelan);
+  $("#dikenali").textContent = dikenali.length
+    ? "Dikenali: " + dikenali.join(", ") + " (setelan sudah disesuaikan)"
+    : $("#deskripsi").value ? "Tidak ada kata kunci yang dikenali; setelan tidak berubah." : "";
+});
+$("#reset").onclick = () => isiForm(awalForm);
+
+// ---------- daftar centang pose ----------
+function isiCentang(wadah, nama, tercentang) {
+  wadah.replaceChildren(...nama.map(n => {
+    const l = document.createElement("label"), c = document.createElement("input");
+    c.type = "checkbox";
+    c.value = n;
+    c.checked = tercentang(n);
+    l.append(c, n);
+    return l;
+  }));
+}
+const tercentang = id => [...$("#" + id).querySelectorAll("input:checked")].map(c => c.value);
+document.querySelectorAll("[data-semua], [data-kosong]").forEach(b => b.onclick = () => {
+  const id = b.dataset.semua ?? b.dataset.kosong;
+  $("#" + id).querySelectorAll("input").forEach(c => { c.checked = "semua" in b.dataset; });
+});
+function isiPose() {
+  const gerakan = jenis?.gerakan ?? [];
+  // benda statis tidak perlu pose; tetap bisa dicentang bila diinginkan
+  isiCentang($("#pilihPose"), gerakan, () => jenis.keluarga !== "statis");
+  $("#kotakPose").hidden = !gerakan.length || !form.elements.gerak.checked;
+}
+form.elements.gerak.addEventListener("change", () => {
+  $("#kotakPose").hidden = !jenis?.gerakan.length || !form.elements.gerak.checked;
+});
+
+// ---------- 3. proses ----------
+form.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!jenis) {
+    document.body.dataset.tab = "setelan";
+    $("#s-jenis").scrollIntoView({ behavior: "smooth" });
+    return pesan("Pilih klasifikasi objek sampai sub-klasifikasinya dulu.");
+  }
+  const dipakai = potongan.filter(p => p.nama !== "abaikan");
+  const nama = dipakai.map(p => p.nama);
+  if (!nama.includes("depan")) return pesan("Jadikan salah satu potongan sebagai 'Depan (utama)'.");
+  const ganda = nama.find((n, i) => nama.indexOf(n) !== i);
+  if (ganda) return pesan(`Ada dua potongan bernama '${LABEL[ganda]}'. Ubah salah satu.`);
+
+  const param = { ...bacaForm(), ...paramJenis(), gerakan: tercentang("pilihPose"), deskripsi: $("#deskripsi").value };
+  const dipilih = jenis;
+  $("#ok").disabled = true;
+  langkah(3);
+  await sibuk(async () => {
+    const tampilan = dipakai.map(p => ({ nama: p.nama, w: p.asli.width, h: p.asli.height, rgba: rgba(p) }));
+    if (param.gerak) {
+      const p = utama();
+      await siapkanTitik(p);
+      param.titik = structuredClone(p.titik.titik);
+    }
+    const hasil = await panggil("bangun", { tampilan, param });
+    tahap("hasil");
+    document.body.dataset.tab = "gerak";
+    $("#s-gerak").hidden = $("#s-unduh").hidden = false;
+    viewer ??= buatViewer($("#viewer"));
+    await viewer.muat(hasil.glb, hasil.garis, riwayat.length > 0 && riwayat[versi].jenis === dipilih);
+    daftarPose();
+    riwayat.push({ hasil, param, foto: viewer.foto(), jenis: dipilih });
+    // setelah ada hasil, deskripsi pindah ke panel aturan supaya mudah diubah
+    $("#judulAturan").after($("#kotakDeskripsi"));
+    versi = riwayat.length - 1;
+    tampilkanInfo();
+    $("#judulAturan").textContent = "Ubah aturan, lalu proses lagi";
+    $("#ok").textContent = "Proses lagi";
+    scrollTo({ top: 0, behavior: "smooth" });
+  });
+  $("#ok").disabled = false;
+  langkah(riwayat.length ? 4 : 2);
+});
+
+// ---------- 4. hasil ----------
+function daftarPose() {
+  const nama = viewer.daftarPose();
+  $("#jeda").checked = false;
+  viewer.jeda(false);
+  isiCentang($("#unduhPose"), nama, () => true);
+  $("#kotakUnduhPose").hidden = !nama.length;
+  if (!nama.length) {
+    $("#pose").textContent = "Model ini dibuat tanpa gerakan.";
+    return;
+  }
+  $("#pose").replaceChildren(...nama.map((n, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = n;
+    b.className = i === 0 ? "aktif" : "";
+    b.onclick = () => {
+      $("#putar").checked = false;
+      viewer.pose(i);
+      [...$("#pose").children].forEach(x => x.classList.toggle("aktif", x === b));
+    };
+    return b;
+  }));
+}
+$("#jeda").onchange = e => viewer?.jeda(e.target.checked);
+$("#laju").oninput = e => { $("#o_laju").value = e.target.value + "×"; viewer?.laju(+e.target.value); };
+function tampilkanInfo() {
+  const { hasil, jenis: j } = riwayat[versi];
+  const s = hasil.statistik;
+  const [x, y, z] = s.ukuran_cm;
+  const baris = [
+    `${j.l3} · ${s.polygon.toLocaleString("id")} ${s.jenis} · ${s.verteks.toLocaleString("id")} verteks · ` +
+    `${s.segitiga_glb.toLocaleString("id")} segitiga di GLB · ${s.tertutup_rapat ? "tertutup rapat" : "ada celah"} · ` +
+    `${x} × ${y} × ${z} cm · ${s.tulang} sendi · ${s.gerakan} gerakan · tampak: ${s.tampilan.map(n => LABEL[n]).join(", ")}`];
+  if (s.siluet)
+    baris.push(`Penyempurnaan: kecocokan garis luar ${s.siluet.awal}% → ${s.siluet.akhir}% (${s.siluet.putaran} putaran).`);
+  for (const m of s.miring ?? [])
+    baris.push(m.dipakai
+      ? `Tampak miring: sudut ${m.sudut}°, kecocokan ${m.kecocokan}%, dipakai pada ${m.dipakai} polygon.`
+      : `Tampak miring tidak dipakai (kecocokan ${m.kecocokan}%). Pastikan pose dan objeknya sama dengan tampak depan.`);
+  $("#statistik").replaceChildren(...baris.map(t => Object.assign(document.createElement("div"), { textContent: t })));
+  $("#riwayat").replaceChildren(...riwayat.map((r, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = i === versi ? "aktif" : "";
+    const img = new Image();
+    img.src = r.foto;
+    img.alt = "";
+    b.append(img, `Versi ${i + 1}: ${r.hasil.statistik.polygon} ${r.hasil.statistik.jenis}`);
+    b.onclick = async () => {
+      versi = i;
+      isiForm(r.param);
+      isiCentang($("#pilihPose"), r.jenis.gerakan, n => r.param.gerakan.includes(n));
+      $("#deskripsi").value = r.param.deskripsi;
+      await viewer.muat(r.hasil.glb, r.hasil.garis, false);
+      daftarPose();
+      tampilkanInfo();
+    };
+    return b;
+  }));
+}
+
+function unduh(data, nama) {
+  const a = document.createElement("a");
+  a.href = typeof data === "string" ? data : URL.createObjectURL(new Blob([data]));
+  a.download = nama;
+  a.click();
+  if (typeof data !== "string") setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+async function unduhModel(format) {
+  const { hasil } = riwayat[versi];
+  const ada = viewer.daftarPose(), pilih = tercentang("unduhPose");
+  if (ada.length && !pilih.length) return pesan("Centang minimal satu pose yang akan diunduh.");
+  if (format === "glb" && pilih.length === ada.length) return unduh(hasil.glb, `model-v${versi + 1}.glb`);
+  await sibuk(async () => {
+    const saat = $("#jeda").checked ? { [viewer.aktif()]: viewer.saat() } : {};
+    const berkas = await panggil("ekspor", { nomor: hasil.nomor, jenis: format,
+      nama: JSON.stringify(pilih), saat: JSON.stringify(saat) });
+    if (!berkas) throw new Error("Versi ini sudah dikeluarkan dari memori. Proses lagi untuk mengunduhnya.");
+    unduh(berkas.data, `model-v${versi + 1}${berkas.akhiran.includes(".") ? "-" : "."}${berkas.akhiran}`);
+  });
+}
+for (const format of ["glb", "obj", "stl", "ply"]) $("#u-" + format).onclick = () => unduhModel(format);
+$("#u-png").onclick = () => unduh(viewer.foto(), `model-v${versi + 1}.png`);
+
+// ---------- simpan dan buka proyek ----------
+function alphaKeGambar(p) {
+  const c = kanvas(p.asli.width, p.asli.height), x = c.getContext("2d");
+  const img = x.createImageData(c.width, c.height);
+  p.alpha.forEach((a, i) => img.data.set([a, a, a, 255], i * 4));
+  x.putImageData(img, 0, 0);
+  return c.toDataURL("image/png");
+}
+async function gambarDariUrl(url) {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const c = kanvas(img.width, img.height);
+  c.getContext("2d").drawImage(img, 0, 0);
+  return c;
+}
+$("#simpanProyek").onclick = $("#simpanProyek2").onclick = () => {
+  const data = {
+    aplikasi: "gambar3d", jenis: jenis?.id ?? null, kepala: $("#kepala").value, deskripsi: $("#deskripsi").value,
+    aturan: bacaForm(), pose: tercentang("pilihPose"),
+    potongan: potongan.map(p => ({ nama: p.nama, asli: p.asli.toDataURL("image/png"), alpha: alphaKeGambar(p),
+      titik: p.titik ?? null, kunciTitik: p.kunciTitik ?? null })),
+  };
+  unduh(new TextEncoder().encode(JSON.stringify(data)), "proyek-gambar3d.json");
+};
+$("#bukaProyek").onclick = () => $("#berkasProyek").click();
+$("#berkasProyek").onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  await sibuk(async () => {
+    $("#teksProses").textContent = "Membuka proyek...";
+    const data = JSON.parse(await file.text());
+    if (data.aplikasi !== "gambar3d" || !data.potongan?.length) throw new Error("Ini bukan file proyek Gambar3D.");
+    const baru = [];
+    for (const d of data.potongan) {
+      const asli = await gambarDariUrl(d.asli), a = piksel(await gambarDariUrl(d.alpha)).data;
+      const p = { asli, alpha: new Uint8Array(asli.width * asli.height), nama: NAMA.includes(d.nama) ? d.nama : "abaikan" };
+      for (let i = 0; i < p.alpha.length; i++) p.alpha[i] = a[i * 4];
+      segarkan(p);
+      baru.push([p, d]);
+    }
+    $("#kepala").value = data.kepala;
+    if (data.jenis) klasifikasi.pilihId(data.jenis);
+    isiForm(data.aturan);
+    $("#deskripsi").value = data.deskripsi;
+    if (jenis) isiCentang($("#pilihPose"), jenis.gerakan, n => data.pose.includes(n));
+    potongan.splice(0, potongan.length, ...baru.map(([p, d]) => {
+      if (d.titik) Object.assign(p, { titik: d.titik, kunciTitik: d.kunciTitik });
+      return p;
+    }));
+    tampilkanPeriksa();
+    gambarPotongan();
+  });
+};
+function tampilkanPeriksa() {
+  $("#s-unggah").hidden = true;
+  $("#s-periksa").hidden = false;
+  form.hidden = false;
+  if (document.body.dataset.tahap !== "hasil") tahap("periksa");
+}
+
+$("#sudut").onclick = e => {
+  if (!e.target.dataset.v) return;
+  $("#putar").checked = false;
+  viewer?.lihat(e.target.dataset.v);
+};
+$("#garis").onchange = e => viewer?.tampilGaris(e.target.checked);
+$("#putar").onchange = e => viewer?.putarOtomatis(e.target.checked);
+$("#viewer").addEventListener("disentuh", () => { $("#putar").checked = false; });
+$("#tab").onclick = e => { if (e.target.dataset.tab) document.body.dataset.tab = e.target.dataset.tab; };
+
+// ---------- pemilihan file ----------
+$("#berkas").onchange = e => { terima(e.target.files); e.target.value = ""; };
+$("#baru").onclick = $("#baru2").onclick = () => location.reload();
+addEventListener("beforeunload", e => { if (riwayat.length) e.preventDefault(); });
+$("#tambahFile").onclick = () => $("#berkas").click();
+for (const acara of ["dragenter", "dragover", "dragleave", "drop"]) {
+  $("#jatuh").addEventListener(acara, e => {
+    e.preventDefault();
+    $("#jatuh").classList.toggle("seret", acara === "dragenter" || acara === "dragover");
+    if (acara === "drop") terima(e.dataTransfer.files);
+  });
+}
+
+buatKlasifikasi(baru => {
+  jenis = baru;
+  if (baru) isiForm(saranBentuk(baru));
+  isiPose();
+  for (const p of potongan) delete p.titik;
+  gambarTitik();
+}).then(k => { klasifikasi = k; }).catch(e => pesan("Data klasifikasi gagal dimuat: " + e.message));
