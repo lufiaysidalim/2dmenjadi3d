@@ -17,6 +17,17 @@ const ATURAN = [
   [/\b(makhluk|monster|alien|creature)\b/, "makhluk", { bulat: 1, relief: 0.7, belakang: "samar" }],
   [/\b(patung|tanpa gerak|diam)\b/, "tanpa gerakan", { gerak: false }],
   [/\bbelakang(nya)?\s+polos\b/, "belakang polos", { belakang: "polos" }],
+  [/\b(kayu)\b/, "bahan kayu", { bahan: "kayu" }],
+  [/\b(besi|baja|logam|metal)\b/, "bahan besi", { bahan: "besi" }],
+  [/\b(karet|rubber)\b/, "bahan karet", { bahan: "karet" }],
+  [/\b(plastik|plastic)\b/, "bahan plastik", { bahan: "plastik" }],
+  [/\b(kain)\b/, "bahan kain", { bahan: "kain" }],
+  [/\b(kaca|glass)\b/, "bahan kaca", { bahan: "kaca" }],
+  [/\b(keramik|porselen)\b/, "bahan keramik", { bahan: "keramik" }],
+  [/\b(batu|stone)\b/, "bahan batu", { bahan: "batu" }],
+  [/\b(kertas|kardus|karton)\b/, "bahan kertas", { bahan: "kertas" }],
+  [/\b(bulu|berbulu)\b/, "bahan bulu", { bahan: "bulu" }],
+  [/\b(sisik|bersisik)\b/, "bahan sisik", { bahan: "sisik_reptil" }],
 ];
 
 export function bacaDeskripsi(teks) {

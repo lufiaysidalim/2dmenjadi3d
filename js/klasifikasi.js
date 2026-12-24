@@ -20,6 +20,10 @@ const unik = a => [...new Set(a)];
 
 export async function buatKlasifikasi(berubah) {
   const data = await (await fetch(new URL("../data/klasifikasi.json", import.meta.url))).json();
+  const ilmu = await (await fetch(new URL("../data/pengetahuan.json", import.meta.url))).json();
+  for (const e of data) e.kira = ilmu.entri[e.id];
+  const bahan = $("[name=bahan]");
+  for (const [kode, b] of Object.entries(ilmu.bahan)) bahan.add(new Option(b.nama, kode));
   const pilih = [$("#l1"), $("#l2"), $("#l3")];
   let aktif = null;
 
@@ -58,6 +62,17 @@ export async function buatKlasifikasi(berubah) {
       cip.className = "cip";
       cip.append(...aktif.gerakan.map(g => Object.assign(document.createElement("span"), { textContent: g })));
       info.append(cip);
+      // yang tidak terlihat di foto diperkirakan dari klasifikasi
+      const k = aktif.kira, b = ilmu.bahan[k.bahan], rinci = document.createElement("details");
+      rinci.open = true;
+      rinci.append(Object.assign(document.createElement("summary"), { textContent: "Perkiraan dari klasifikasi" }));
+      for (const [judul, teks] of [["Bahan", `${b.nama}: ${b.tekstur}`], ["Belakang", k.belakang], ["Atas", k.atas],
+                                   ["Bawah", k.bawah], ["Samping", k.samping], ["Bagian dan sendi", k.sendi]]) {
+        const div = document.createElement("div");
+        div.append(Object.assign(document.createElement("b"), { textContent: judul + ": " }), teks);
+        rinci.append(div);
+      }
+      info.append(rinci);
     }
     $("#anjuran").innerHTML = aktif
       ? ANJURAN[aktif.foto] + (TAMBAHAN[aktif.keluarga] ?? "")
@@ -95,7 +110,14 @@ export async function buatKlasifikasi(berubah) {
   });
 
   isi(0);
-  return { ambil: () => aktif, data, pilihId: id => pilihEntri(data.find(e => e.id === id)) };
+  // keterangan yang dikirim ke mesin: bahan (boleh diganti pengguna) dan perkiraan bentuk
+  const kira = (e, ganti) => {
+    const k = e.kira, t = k.tambah, kode = ganti || k.bahan;
+    return { bahan: ilmu.bahan[kode], bentuk: k.bentuk, isi: k.isi, tambah: t,
+             lain: ganti ? null : ilmu.bahan[t.lain] ?? null, kepala: ganti ? null : ilmu.bahan[t.kepala] ?? null };
+  };
+  const bahanDari = (e, ganti) => ilmu.bahan[ganti || e.kira.bahan];
+  return { ambil: () => aktif, data, kira, bahanDari, pilihId: id => pilihEntri(data.find(e => e.id === id)) };
 }
 
 // bentuk awal yang disarankan: benda pipih/buatan tidak digembungkan seperti makhluk hidup
@@ -103,10 +125,12 @@ const BENTUK_KELUARGA = { engsel: [0.1, 0.6], gigi: [0.1, 0.7], jam: [0.15, 0.7]
   konveyor: [0.3, 1], lipat: [0.3, 1], tuas: [0.3, 1], mesin: [0.3, 1], engkol: [0.4, 1], piston: [0.5, 1] };
 const BENTUK_KELOMPOK = { Arsitektur: [0.15, 1.2], Furnitur: [0.2, 1] };
 export function saranBentuk(e) {
-  const [bulat, tebal] = BENTUK_KELUARGA[e.keluarga] ?? BENTUK_KELOMPOK[e.l2] ?? [1, 1];
-  return { bulat, tebal };
+  let [bulat, tebal] = BENTUK_KELUARGA[e.keluarga] ?? BENTUK_KELOMPOK[e.l2] ?? [1, 1];
+  // untuk benda putar, kotak, dan pipih ketebalannya diambil dari basis pengetahuan
+  if (["putar", "kotak", "pipih"].includes(e.kira?.bentuk)) tebal = Math.min(2, Math.max(0.2, e.kira.rasio));
+  return { bulat, tebal, bahan: "" };
 }
 
 // opsi tambahan templat (mis. ada ekor, jumlah sayap) = semua kunci selain kolom baku
-const BAKU = ["id", "l1", "l2", "l3", "contoh", "struktur", "gerak", "rig", "animasi", "catatan", "keluarga", "foto", "gerakan"];
+const BAKU = ["kira", "id", "l1", "l2", "l3", "contoh", "struktur", "gerak", "rig", "animasi", "catatan", "keluarga", "foto", "gerakan"];
 export const opsiTemplat = e => Object.fromEntries(Object.entries(e).filter(([k]) => !BAKU.includes(k)));

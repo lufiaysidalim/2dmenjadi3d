@@ -39,6 +39,15 @@ def hewan_depan():
 daftar = json.loads((DASAR / "data" / "klasifikasi.json").read_text(encoding="utf-8"))
 # hewan berkaki empat diuji dua kali: foto samping, dan foto depan (cetakan)
 daftar += [dict(e, cetakan="hewan") for e in daftar if e["keluarga"] == "kaki4"]
+ilmu = json.loads((DASAR / "data" / "pengetahuan.json").read_text(encoding="utf-8"))
+
+
+def kira(kode):
+    k = ilmu["entri"][kode]
+    return dict(bahan=ilmu["bahan"][k["bahan"]], bentuk=k["bentuk"], isi=k["isi"], tambah=k["tambah"],
+                lain=ilmu["bahan"].get(k["tambah"].get("lain")), kepala=ilmu["bahan"].get(k["tambah"].get("kepala")))
+
+
 gagal = []
 for e in daftar:
     opsi = {k: v for k, v in e.items()
@@ -50,7 +59,7 @@ for e in daftar:
                         dict(keluarga=e["keluarga"], foto=e["foto"], opsi=opsi, gerakan=e["gerakan"],
                              poligon=3000, mutu=384, tekstur=512, topologi="quad", tinggi_cm=20,
                              cetakan=e.get("cetakan"), jenis_mobil=e.get("jenis_mobil"),
-                             sudut="samping", kepala="kiri", jenis_id=e["id"]))
+                             sudut="samping", kepala="kiri", jenis_id=e["id"], kira=kira(e["id"])))
         glb = export.glb(m)
         gltf = json.loads(glb[20:20 + struct.unpack("<I", glb[12:16])[0]])
         klip = [a["name"] for a in gltf.get("animations", [])]

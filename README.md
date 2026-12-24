@@ -95,3 +95,13 @@ Foto kucing, anjing, dan hewan lain yang tampak depan (berdiri atau duduk) memak
 diambil dari foto, sedangkan badan, empat kaki, dan ekor dibentuk dari cetakan dengan warna bulu dari foto. Corak di
 badan dan proporsi kaki tidak bisa persis, karena tidak terlihat dari depan. Pilihan **Tampak foto hewan** bisa diubah
 bila deteksi otomatisnya keliru.
+
+## Perkiraan bagian yang tidak terlihat
+
+`data/pengetahuan.json` berisi perkiraan untuk tiap klasifikasi: bahan dan teksturnya, isi tiap sisi, bentuk dasar, dan
+sendi. Yang dipakai saat memproses: corak dan kilap bahan, isi sisi belakang (tanpa menyalin wajah), bentuk dasar
+(benda putar, kotak, pipih), rambut dan ujung kaki pada sosok tegak, serta perut terang pada foto dari atas. Uraian lain
+(misalnya telinga, saku, atau lampu) adalah keterangan acuan dan belum dibentuk otomatis.
+
+Untuk mengubahnya, sunting `docs/Basis_Pengetahuan.xlsx`, jalankan `python alat/excel_ke_pengetahuan.py`, lalu unggah
+`data/pengetahuan.json`.

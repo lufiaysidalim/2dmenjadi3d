@@ -166,6 +166,9 @@
           <button type="button" class="kedua" id="deteksiTitik">Deteksi ulang</button>
         </details>
 
+        <label>Bahan permukaan
+          <select name="bahan"><option value="">Otomatis dari klasifikasi</option></select>
+        </label>
         <div class="baris">
           <label>Typologi
             <select name="topologi"><option value="quad" selected>Quad</option><option value="tri">Triangle</option></select>
@@ -194,7 +197,7 @@
           <label><span>Penghalusan <output></output></span><input type="range" name="halus" min="0" max="10" step="1" value="4"></label>
           <label class="cek"><input type="checkbox" name="simetris"> Paksa simetris kiri-kanan</label>
           <label>Sisi belakang jika tidak difoto
-            <select name="belakang"><option value="cermin">Cermin dari foto utama</option><option value="samar">Samar (tanpa detail wajah)</option><option value="polos">Polos (warna dasar)</option></select>
+            <select name="belakang"><option value="kira">Perkiraan dari klasifikasi (tanpa wajah)</option><option value="cermin">Cermin dari foto utama</option><option value="samar">Samar (tanpa detail wajah)</option><option value="polos">Polos (warna dasar)</option></select>
           </label>
           <label>Resolusi tekstur per sisi
             <select name="tekstur"><option value="512">512</option><option value="1024" selected>1024</option><option value="2048">2048 (berat)</option></select>

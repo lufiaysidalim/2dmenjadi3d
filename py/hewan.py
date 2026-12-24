@@ -11,6 +11,7 @@ from scipy import ndimage
 
 import gerak
 import mesher
+import perkiraan
 import pindai
 import templat
 
@@ -420,8 +421,11 @@ def bangun(tampilan, p, lapor=lambda teks, persen: None):
 
     sisi_tepi = np.sort(np.stack([muka, np.roll(muka, -1, axis=1)], -1).reshape(-1, 2), axis=1)
     tepi, pakai = np.unique(sisi_tepi, axis=0, return_counts=True)
-    normal_datar = np.zeros((256, 512, 3), np.uint8)
+    bahan = (p.get("kira") or {}).get("bahan") or dict(pola="bulu", ukuran=0.012, kuat=0.8)
+    normal_datar = np.zeros((T, 2 * T, 3), np.uint8)
     normal_datar[:] = (128, 128, 255)
+    dx, dy = perkiraan.normal_bahan(perkiraan.corak(bahan["pola"], T, T, bahan["ukuran"] * T), bahan["kuat"])
+    normal_datar[:, T:] = perkiraan.gabung_normal(normal_datar[:, T:], dx, dy)
     return dict(
         v=v, muka=muka, uv=uv_muka, sisi=sisi_muka, normal=mesher.normal_verteks(v, tri), atlas=atlas,
         peta_normal=normal_datar, tepi=tepi, param=p, rig=rig,

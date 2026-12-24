@@ -15,6 +15,7 @@ import numpy as np
 from scipy import ndimage, sparse
 from scipy.spatial import cKDTree
 
+import perkiraan
 import pindai
 
 PETA = 512      # resolusi peta 2D pada sisi terpanjang tampilan depan (bisa dinaikkan lewat "mutu")
@@ -22,7 +23,7 @@ M = 6           # margin kosong di sekeliling peta
 PI4 = np.pi / 4
 
 DEFAULT = dict(topologi="quad", poligon=5000, tebal=1.0, bulat=1.0, halus=4, mutu=512,
-               kedalaman=0.5, relief=0.4, bagian=0.5, simetris=False, belakang="cermin",
+               kedalaman=0.5, relief=0.4, bagian=0.5, simetris=False, belakang="kira",
                tekstur=1024, tinggi_cm=20.0, putaran=10, metal=0.0, kasar=0.7, tembus=False)
 
 
@@ -127,7 +128,14 @@ class Bentuk:
                 pusat = (a + b) / 2 - (D / 2 + M)
                 c = np.repeat(pusat[None, :], H + 2 * M, axis=0).astype(np.float32)
             self.sdf_atas = jarak_bertanda(am)
-        if datar is not None:
+        kira = p.get("kira") if datar is None else None
+        khusus = None
+        if kira and D is None and kira.get("bentuk") in ("putar", "kotak", "pipih"):
+            khusus = perkiraan.bentuk_dasar(mask, d, kira["bentuk"], W, H)
+        if khusus is not None:
+            half = khusus.astype(np.float32)
+            D = int(np.ceil(2 * max(half[mask].max(), 2))) + 2
+        elif datar is not None:
             tepi_bulat = np.clip(d / max(datar * 0.35, 2.0), 0, 1)
             half = datar * np.sqrt(tepi_bulat * (2 - tepi_bulat)) * mask
             D = int(np.ceil(2 * datar)) + 2
@@ -161,6 +169,9 @@ class Bentuk:
 
         zf = c + half + rel["depan"]
         zb = c - half - rel["belakang"]
+        if kira and self.sdf_samping is None and kira.get("bentuk") == "badan":
+            tambah = kira.get("tambah") or {}
+            zf, zb = perkiraan.tambah_bentuk(zf, zb, mask, half, tambah, perkiraan.leher_v(mask[M:-M, M:-M]))
         sdf = jarak_bertanda(mask)
         if p["simetris"]:
             zf, zb, sdf = ((x + x[:, ::-1]) / 2 for x in (zf, zb, sdf))
@@ -468,14 +479,29 @@ def buat_atlas(tampilan, p):
         warna[nama] = ubah_ukuran(rembes(img), isi, isi)
         alpha[nama] = ubah_ukuran(img[..., 3], isi, isi) > 127
     F, mf = warna["depan"], alpha["depan"]
+    kira = p.get("kira")
+    mode = p["belakang"]
+    if mode == "kira":
+        mode = kira["isi"] if kira else "perkiraan"
+    dx = dy = serat = None
+    v_leher = 0.0
+    if kira:
+        v_leher = perkiraan.leher_v(mf) if kira.get("bentuk") == "badan" else 0.0
+        dx, dy, serat = perkiraan.detail(F, mf, kira, tampilan["depan"].shape[:2], v_leher)
+    if serat is None:
+        serat = np.zeros(mf.shape, np.float32)
     if "belakang" in warna:
         B = warna["belakang"]
+    elif mode == "perkiraan":
+        B = perkiraan.belakang(F, mf, kira or dict(tambah={}), v_leher, serat)[:, ::-1]
+    elif mode == "perut":
+        B = perkiraan.perut(F, mf, serat)[:, ::-1]
     else:
         B = F[:, ::-1].copy()
-        if p["belakang"] == "samar":
+        if mode == "samar":
             B = cv2.GaussianBlur(B, (0, 0), isi / 70)
             B = (B * 0.82).astype(np.uint8)
-        if p["belakang"] == "polos":
+        if mode == "polos":
             dasar = np.median(F[mf], axis=0)
             B = (ubah_ukuran(ubah_ukuran(B, 12, 12), isi, isi) * 0.35 + dasar * 0.65).astype(np.uint8)
 
@@ -494,10 +520,13 @@ def buat_atlas(tampilan, p):
             petak = np.full((isi, isi, 3), 128, np.uint8)   # tidak dipakai
         if asli:
             nm = _peta_normal(petak, float(p["relief"]))
-        elif sisi == "belakang" and p["belakang"] == "cermin":
+        elif sisi == "belakang" and mode == "cermin":
             nm = _peta_normal(petak, float(p["relief"]) * 0.5)
         else:
             nm = np.full((isi, isi, 3), (128, 128, 255), np.uint8)
+        if dx is not None:                  # corak bahan (pori, serat, sisik, dst.)
+            balik = sisi == "belakang"
+            nm = perkiraan.gabung_normal(nm, -dx[:, ::-1] if balik else dx, dy[:, ::-1] if balik else dy)
         y, x = (k // 3) * T, (k % 3) * T
         for tujuan, sumber in ((atlas, petak), (normal, nm)):
             tujuan[y:y + T, x:x + T] = cv2.copyMakeBorder(

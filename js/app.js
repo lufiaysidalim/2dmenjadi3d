@@ -336,6 +336,7 @@ const paramJenis = () => ({
   keluarga: jenis.keluarga, foto: jenis.foto, gerakan: gerakanJenis(), opsi: opsiTemplat(jenis),
   kepala: cetakan() === "mobil" ? $("#hidung").value : cetakan() ? "otomatis" : $("#kepala").value,
   cetakan: cetakan(), jenis_mobil: jenis.jenis_mobil, sudut: $("#sudutFoto").value, jenis_id: jenis.id,
+  kira: klasifikasi.kira(jenis, form.elements.bahan.value),
 });
 const kunciTitik = () => [jenis.id, $("#kepala").value, cetakan(), $("#sudutFoto").value, $("#hidung").value].join("|");
 
@@ -403,6 +404,10 @@ angka();
 form.addEventListener("input", e => { if (e.target.id !== "deskripsi") angka(); });
 $("#deskripsi").addEventListener("change", () => {
   const { setelan, dikenali } = bacaDeskripsi($("#deskripsi").value);
+  if (setelan.bahan && jenis) {                    // kata bahan pada deskripsi mengalahkan perkiraan
+    form.elements.bahan.value = setelan.bahan;
+    isiBahan(jenis);
+  }
   isiForm(setelan);
   $("#dikenali").textContent = dikenali.length
     ? "Dikenali: " + dikenali.join(", ") + " (setelan sudah disesuaikan)"
@@ -667,11 +672,23 @@ for (const acara of ["dragenter", "dragover", "dragleave", "drop"]) {
   });
 }
 
+// kilap dan kelogaman mengikuti bahan
+function isiBahan(j) {
+  const b = klasifikasi?.bahanDari(j, form.elements.bahan.value);
+  if (b) isiForm({ kasar: Math.round(b.kasar * 20) / 20, metal: Math.round(b.logam * 20) / 20 });
+}
+form.elements.bahan.addEventListener("change", () => jenis && isiBahan(jenis));
+
 buatKlasifikasi(baru => {
   jenis = baru;
-  if (baru) isiForm(saranBentuk(baru));
+  if (baru) {
+    isiForm(saranBentuk(baru));
+    const { bahan } = bacaDeskripsi($("#deskripsi").value).setelan;
+    if (bahan) form.elements.bahan.value = bahan;
+    isiBahan(baru);
+  }
   isiPose();
   for (const p of potongan) delete p.titik;
   periksaFoto();
   gambarTitik();
-}).then(k => { klasifikasi = k; }).catch(e => pesan("Data klasifikasi gagal dimuat: " + e.message));
+}).then(k => { klasifikasi = k; if (jenis) isiBahan(jenis); }).catch(e => pesan("Data klasifikasi gagal dimuat: " + e.message));
