@@ -214,7 +214,7 @@ def _kepiting(o):
         y = 0.46 + 0.09 * i
         for ak, s in (("A", -1), ("B", 1)):
             r.append(rantai(f"kaki{i}{ak}", "kaki", [(0.5 + s * 0.2, y), (0.5 + s * 0.36, y - 0.02 + 0.05 * i),
-                                                     (0.5 + s * 0.48, y + 0.04 + 0.1 * i)], sisi=s, urut=i))
+                                                     (0.5 + s * 0.48, y + 0.04 + 0.03 * i)], sisi=s, urut=i))
     for ak, s in (("A", -1), ("B", 1)):
         r.append(rantai(f"capit{ak}", "capit", [(0.5 + s * 0.2, 0.36), (0.5 + s * 0.36, 0.24),
                                                 (0.5 + s * 0.24, 0.04)], sisi=s))
@@ -320,6 +320,131 @@ RANTAI = {
 }
 
 
+def audit_struktur_template(keluarga=None, opsi=None):
+    """Audit definisi rantai rangka sebelum dipakai menempel pada siluet.
+
+    Memeriksa koordinat ternormalisasi, nama unik, panjang rantai, metadata,
+    dan referensi induk ke sendi yang benar-benar tersedia. Tidak mengubah template.
+    """
+    pilihan = [keluarga] if keluarga is not None else sorted(RANTAI)
+    hasil = []
+    for nama_keluarga in pilihan:
+        if nama_keluarga not in RANTAI:
+            raise ValueError(f"Keluarga template tidak dikenal: {nama_keluarga}")
+        buat, pusat = RANTAI[nama_keluarga]
+        daftar = buat(opsi or {})
+        masalah = []
+        nama_rantai = [r.get("nama") for r in daftar]
+        if len(nama_rantai) != len(set(nama_rantai)):
+            masalah.append("nama_rantai_duplikat")
+        sendi_valid = {"akar"}
+        for r in daftar:
+            n = r.get("nama")
+            titik = r.get("titik")
+            if not isinstance(n, str) or not n.strip():
+                masalah.append("nama_rantai_tidak_valid")
+                continue
+            if not isinstance(titik, (list, tuple)) or len(titik) < 2:
+                masalah.append(f"rantai_titik_kurang:{n}")
+                continue
+            for i, xy in enumerate(titik):
+                try:
+                    x, y = float(xy[0]), float(xy[1])
+                    if not np.isfinite([x, y]).all():
+                        raise ValueError
+                    if not (0.0 <= x <= 1.0 and 0.0 <= y <= 1.0):
+                        masalah.append(f"koordinat_di_luar_rentang:{n}:{i}")
+                except (TypeError, ValueError, IndexError):
+                    masalah.append(f"koordinat_tidak_valid:{n}:{i}")
+            for i in range(len(titik) - 1):
+                sendi_valid.add(f"{n}{i}")
+            sendi_valid.add(f"{n}_ujung")
+            if not isinstance(r.get("peran"), str) or not r.get("peran"):
+                masalah.append(f"peran_tidak_valid:{n}")
+            if not isinstance(r.get("induk", "akar"), str):
+                masalah.append(f"induk_tidak_valid:{n}")
+            if r.get("sisi", 0) not in (-1, 0, 1):
+                masalah.append(f"sisi_tidak_valid:{n}")
+            if not isinstance(r.get("cari", True), bool):
+                masalah.append(f"flag_cari_tidak_valid:{n}")
+        for r in daftar:
+            induk = r.get("induk", "akar")
+            if induk not in sendi_valid:
+                masalah.append(f"induk_tidak_ditemukan:{r.get('nama')}:{induk}")
+        try:
+            cx, cy = float(pusat[0]), float(pusat[1])
+            if not np.isfinite([cx, cy]).all() or not (0 <= cx <= 1 and 0 <= cy <= 1):
+                masalah.append("pusat_di_luar_rentang")
+        except (TypeError, ValueError, IndexError):
+            masalah.append("pusat_tidak_valid")
+        hasil.append({
+            "family": nama_keluarga, "chain_count": len(daftar),
+            "joint_count": sum(max(0, len(r.get("titik", [])) - 1) for r in daftar),
+            "status": "valid" if not masalah else "review_required",
+            "issues": masalah,
+            "template_points_are_normalized": True,
+            "note": "Validasi struktur template, bukan validasi anatomi biologis atau kecocokan terhadap foto."
+        })
+    return {"status": "valid" if all(x["status"] == "valid" for x in hasil) else "review_required",
+            "family_count": len(hasil), "valid_family_count": sum(x["status"] == "valid" for x in hasil),
+            "families": hasil}
+
+
+def audit_hasil_penempatan_rangka(nama, induk, pos, ujung, bobot, vertices):
+    """Validasi hasil penempatan rangka dan skinning sebelum dibuat menjadi rig.
+
+    Pemeriksaan ini menguji integritas numerik/topologis, bukan kebenaran anatomi.
+    """
+    nama = list(nama)
+    induk = np.asarray(induk)
+    pos, ujung = np.asarray(pos, float), np.asarray(ujung, float)
+    bobot, vertices = np.asarray(bobot, float), np.asarray(vertices, float)
+    masalah = []
+    n = len(nama)
+    if len(set(nama)) != n:
+        masalah.append("nama_bone_duplikat")
+    if pos.shape != (n, 3) or ujung.shape != (n, 3):
+        masalah.append("bentuk_koordinat_bone_tidak_valid")
+    if induk.shape != (n,) or not np.issubdtype(induk.dtype, np.integer):
+        masalah.append("bentuk_induk_tidak_valid")
+    elif n and (induk[0] != -1 or np.any(induk[1:] < 0) or np.any(induk[1:] >= n)):
+        masalah.append("indeks_induk_di_luar_rentang")
+    if pos.shape == (n, 3) and ujung.shape == (n, 3):
+        if not np.isfinite(pos).all() or not np.isfinite(ujung).all():
+            masalah.append("koordinat_bone_tidak_finite")
+        else:
+            skala = max(float(np.linalg.norm(np.ptp(vertices, axis=0))) if vertices.ndim == 2 and len(vertices) else 1.0, 1e-9)
+            panjang = np.linalg.norm(ujung - pos, axis=1)
+            if np.any(panjang <= skala * 1e-9):
+                masalah.append("segmen_bone_nol")
+    if vertices.ndim != 2 or vertices.shape[1] != 3 or not len(vertices) or not np.isfinite(vertices).all():
+        masalah.append("vertices_tidak_valid")
+    if bobot.ndim != 2 or bobot.shape[0] != (len(vertices) if vertices.ndim == 2 else -1) or bobot.shape[1] != n:
+        masalah.append("bentuk_bobot_skinning_tidak_valid")
+    elif not np.isfinite(bobot).all() or np.any(bobot < -1e-8):
+        masalah.append("bobot_skinning_tidak_valid")
+    elif not np.allclose(bobot.sum(axis=1), 1.0, atol=1e-4):
+        masalah.append("jumlah_bobot_skinning_tidak_satu")
+    # Cegah siklus pada parent hierarchy.
+    if induk.shape == (n,) and np.issubdtype(induk.dtype, np.integer) and n:
+        for i in range(n):
+            seen, j = set(), i
+            while j != -1:
+                if j in seen:
+                    masalah.append("siklus_hierarki_bone")
+                    break
+                seen.add(j)
+                if j < 0 or j >= n:
+                    break
+                j = int(induk[j])
+            if "siklus_hierarki_bone" in masalah:
+                break
+    return {"status": "valid" if not masalah else "review_required",
+            "bone_count": n, "vertex_count": int(len(vertices)) if vertices.ndim else 0,
+            "issues": sorted(set(masalah)),
+            "note": "Audit integritas rig dan bobot skinning; bukan verifikasi anatomi biologis."}
+
+
 # ---------------------------------------------------------------- templat mekanik
 def _kendaraan(o):
     return [lingkaran("rodaA", 0.2, 0.8, 0.11), lingkaran("rodaB", 0.8, 0.8, 0.11)]
@@ -388,9 +513,21 @@ def _tonjolan(mask, jarak_geo, g, radius):
 
 
 def tata_rantai(keluarga, alpha, opsi):
-    """Daftar rantai dengan titik yang sudah ditempelkan ke siluet."""
+    """Daftar rantai dengan titik yang sudah ditempelkan ke siluet.
+
+    Template diperiksa lagi pada titik pemakaian, bukan hanya saat audit terpisah.
+    Dengan demikian perubahan opsi/definisi template yang cacat ditolak sebelum
+    proses pencarian jalur pada siluet dimulai.
+    """
+    if keluarga not in RANTAI:
+        raise ValueError(f"Keluarga template tidak dikenal: {keluarga}")
+    audit = audit_struktur_template(keluarga, opsi or {})
+    ringkas = audit["families"][0]
+    if ringkas["status"] != "valid":
+        daftar_masalah = ", ".join(ringkas["issues"][:12])
+        raise ValueError(f"Template rangka {keluarga} tidak valid: {daftar_masalah}")
     buat, pusat = RANTAI[keluarga]
-    daftar = buat(opsi)
+    daftar = buat(opsi or {})
     mask = _peta(alpha)
     H, W = mask.shape
     skala = np.array([W - 1, H - 1], float)

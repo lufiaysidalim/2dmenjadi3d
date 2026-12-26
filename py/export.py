@@ -95,8 +95,11 @@ def glb(m):
         textures=[dict(source=0, sampler=0), dict(source=1, sampler=0)],
         images=[dict(bufferView=dasar, mimeType="image/jpeg"),
                 dict(bufferView=relief, mimeType="image/png")],
-        samplers=[dict(magFilter=9729, minFilter=9987, wrapS=33071, wrapT=33071)],
+        samplers=[dict(magFilter=9729, minFilter=9729 if m.get("tanpa_mip") else 9987,
+                       wrapS=33071, wrapT=33071)],
         accessors=akses, bufferViews=views, buffers=[dict(byteLength=0)])
+    if m.get("helai"):
+        _tambah_helai(gltf, m["helai"], rig, tambah)
     if rig:
         _tambah_rig(gltf, rig, tambah)
     while len(blob) % 4:
@@ -108,6 +111,29 @@ def glb(m):
         struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(js) + 8 + len(blob)),
         struct.pack("<I4s", len(js), b"JSON"), js,
         struct.pack("<I4s", len(blob), b"BIN\x00"), bytes(blob)])
+
+
+def _tambah_helai(gltf, h, rig, tambah):
+    """Bulu 3D sebagai bagian kedua dari mesh yang sama (bahan sama, warna verteks untuk gradasi)."""
+    akses = gltf["accessors"]
+
+    def data(a, tipe, jenis=5126, target=34962, batas=False):
+        d = dict(bufferView=tambah(np.ascontiguousarray(a).tobytes(), target), componentType=jenis,
+                 count=a.size if tipe == "SCALAR" else len(a), type=tipe)
+        if batas:
+            d.update(min=a.min(0).tolist(), max=a.max(0).tolist())
+        akses.append(d)
+        return len(akses) - 1
+
+    atribut = dict(POSITION=data(h["v"].astype("<f4"), "VEC3", batas=True),
+                   NORMAL=data(h["normal"].astype("<f4"), "VEC3"),
+                   TEXCOORD_0=data(h["uv"].astype("<f4"), "VEC2"),
+                   COLOR_0=data(h["warna"].astype("<f4"), "VEC3"))
+    if rig:
+        atribut.update(JOINTS_0=data(h["idx"].astype("u1"), "VEC4", 5121),
+                       WEIGHTS_0=data(h["bobot"].astype("<f4"), "VEC4"))
+    gltf["meshes"][0]["primitives"].append(dict(
+        attributes=atribut, material=0, indices=data(h["muka"].ravel().astype("<u4"), "SCALAR", 5125, 34963)))
 
 
 def _tambah_rig(gltf, rig, tambah):

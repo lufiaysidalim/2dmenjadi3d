@@ -386,12 +386,103 @@ def _satu_lompatan(b, t, tinggi, jauh=0.0):
     ekor(b, t, 0.25, k.U)
 
 
-gerak("Jump", 1.5, 40, "lompat")(lambda b, t, kel: _satu_lompatan(b, t, 0.4))
-gerak("Leap", 1.5, 40, "lompat")(lambda b, t, kel: _satu_lompatan(b, t, 0.3, 0.35))
+def luruskan(b, sendi, arah, besar):
+    """Putar tulang berurutan dari pangkal supaya tiap tulang mengarah ke arah tujuan (sumbu badan)."""
+    k = b.k
+    dunia = Rotation.identity()
+    for j, tuju in zip(sendi, arah):
+        d, t = k.d[j], dunia.inv().apply(_n(tuju))          # tujuan dilihat dari tulang induk
+        balik = Rotation.identity()
+        if d @ t < -0.5:                                    # hampir berbalik: lipat lewat sumbu samping
+            sumbu = k.L - (k.L @ d) * d
+            balik = Rotation.from_rotvec(_n(sumbu) * PI)
+        d2 = balik.apply(d)
+        a = np.cross(d2, t)
+        s, c = np.linalg.norm(a), float(d2 @ t)
+        sisa = Rotation.from_rotvec(a / s * np.arctan2(s, c)) if s > 1e-6 else Rotation.identity()
+        putar = Rotation.from_rotvec((sisa * balik).as_rotvec() * besar)
+        b.rot[j] += putar.as_rotvec()
+        dunia = dunia * putar
+
+
+def luruskan_tegak(b, sendi, arah, besar):
+    """Seperti luruskan, tetapi punggung tiap ruas tetap menghadap ke atas (kaki katak berayun ke samping,
+    tidak terbalik)."""
+    k = b.k
+
+    def bingkai(v):
+        e1 = _n(v)
+        e2 = _n(k.U - (k.U @ e1) * e1)
+        return np.column_stack([e1, e2, np.cross(e1, e2)])
+
+    dunia = Rotation.identity()
+    for j, tuju in zip(sendi, arah):
+        sasaran = Rotation.from_matrix(bingkai(tuju) @ bingkai(k.d[j]).T)
+        putar = Rotation.from_rotvec((dunia.inv() * sasaran).as_rotvec() * besar)
+        b.rot[j] += putar.as_rotvec()
+        dunia = dunia * putar
+
+
+def _kaki_katak(b, tolak, depan):
+    """tolak 0..1: kaki belakang terentang ke belakang; depan 0..1: kaki depan menjulur ke depan."""
+    k = b.k
+    for r in k.peran("kaki"):
+        s = r["sisi"]
+        arah = lambda x, y, z: k.L * s * x + k.U * y + k.F * z
+        if r["urut"] >= 1:
+            luruskan_tegak(b, r["sendi"], [arah(0.45, -0.3, -0.85), arah(0.12, -0.25, -0.96),
+                                           arah(0.1, -0.3, -0.95)], tolak)
+        else:
+            luruskan(b, r["sendi"], [arah(0.4, -0.65, 0.65), arah(0.05, -0.86, 0.5)], depan)
+
+
+def _lompat_katak(b, t, tinggi, jauh):
+    k = b.k
+    u = np.clip((t - 0.22) / 0.58, 0, 1)
+    ancang = np.sin(PI * t / 0.22) if t < 0.22 else np.sin(PI * (t - 0.8) / 0.2) if t > 0.8 else 0.0
+    b.akar[1] = tinggi * 4 * u * (1 - u) - 0.03 * ancang
+    b.akar += k.F * jauh * np.sin(PI / 2 * u) * (1 - np.clip((t - 0.84) / 0.16, 0, 1))
+    if 0 < u < 1:
+        _kaki_katak(b, np.sin(PI * np.clip(u * 1.15, 0, 1)) ** 0.5, np.sin(PI * np.clip(u, 0.05, 1)) ** 0.7)
+        # mendongak saat menolak, menukik saat mendarat
+        b.putar = Rotation.from_rotvec(-k.L * 0.5 * np.cos(PI * u) * np.sin(PI * u) ** 0.4).as_matrix()
+    kepala(b, 0.05 * ancang - 0.1 * np.sin(PI * u))
+
+
+@gerak("Jump", 1.5, 40, "lompat")
+def _jump(b, t, kel):
+    if kel == "katak":
+        return _lompat_katak(b, t, 0.45, 0.45)
+    _satu_lompatan(b, t, 0.4)
+@gerak("Leap", 1.5, 40, "lompat")
+def _leap(b, t, kel):
+    if kel == "katak":
+        return _lompat_katak(b, t, 0.4, 0.55)
+    if kel != "kaki4":
+        return _satu_lompatan(b, t, 0.3, 0.35)
+    # hewan berkaki empat: ancang-ancang rendah, badan mendongak saat melompat, lalu menukik untuk mendarat
+    k = b.k
+    u = np.clip((t - 0.25) / 0.55, 0, 1)
+    ancang = np.sin(PI * t / 0.25) if t < 0.25 else np.sin(PI * (t - 0.8) / 0.2) * 0.8 if t > 0.8 else 0.0
+    b.akar[1] = 0.42 * 4 * u * (1 - u) - 0.07 * ancang
+    b.akar += k.F * 0.45 * np.sin(PI / 2 * u) * (1 - np.clip((t - 0.85) / 0.15, 0, 1))
+    jongkok_kaki(b, 0.9 * ancang)
+    if 0 < u < 1:
+        ayun = np.sin(PI * u) ** 0.6
+        for r in k.peran("kaki"):
+            j, depan = r["sendi"], r["urut"] == 0
+            b.ke(j[0], k.F if depan else -k.F, (1.0 if depan else 1.15) * ayun)
+            if len(j) > 1:
+                b.ke(j[1], k.F if depan else -k.F, (0.35 if depan else 0.55) * ayun)
+        b.putar = Rotation.from_rotvec(-k.L * 0.42 * np.cos(PI * u) * np.sin(PI * u) ** 0.35).as_matrix()
+    kepala(b, -0.2 * np.sin(PI * u))
+    ekor(b, t, 0.3, k.U)
 
 
 @gerak("Hop", 1.0, 30, "lompat")
 def _hop(b, t, kel):
+    if kel == "katak":
+        return _lompat_katak(b, t, 0.2, 0.2)
     _satu_lompatan(b, t, 0.18, 0.1)
     if kel == "serangga":
         kepak(b, t, 0.5, kali=6)
@@ -698,6 +789,12 @@ def _swim(b, t, kel):
     elif kel == "paus":
         gelombang(b, t, 0.3, 0.7, k.U, tumbuh=0.85)
         rantai_ayun(b, t, ("sirip",), k.U, 0.2)
+    elif kel == "katak":
+        u = (t % 1.0)
+        tendang = _halus(u / 0.35) if u < 0.35 else 1 - _halus((u - 0.45) / 0.5)
+        _kaki_katak(b, float(tendang), 0.35 + 0.25 * float(tendang))
+        b.akar += k.F * 0.06 * np.sin(TAU * (t - 0.2))
+        kepala(b, -0.12)
     elif kel == "gurita":
         rantai_ayun(b, t, ("tentakel",), lambda r: k.L * r["sisi"], 0.32, 0.18)
         b.akar[1] += 0.06 * np.sin(TAU * t)

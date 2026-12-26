@@ -69,6 +69,14 @@
           <span>PNG / JPG / WEBP</span>
         </label>
         <input type="file" id="berkas" accept="image/*" multiple>
+        <label>Jenis gambar
+          <select id="jenisUnggah">
+            <option value="auto">Otomatis (lembar 12 kotak dikenali sendiri)</option>
+            <option value="lembar">Lembar 12 kotak: manusia / kostum</option>
+            <option value="lembar_hewan">Lembar 12 kotak: hewan</option>
+            <option value="biasa">Foto biasa</option>
+          </select>
+        </label>
         <label>Pemisahan background
           <select id="metode">
             <option value="otomatis">Otomatis</option>
@@ -77,6 +85,19 @@
           </select>
         </label>
         <label class="cek"><input type="checkbox" id="isiCelah"> Isi lubang di dalam objek</label>
+        <details id="kotakAcuan">
+          <summary>Buat gambar acuan 12 kotak (prompt)</summary>
+          <p class="kecil">Aplikasi ini tidak membuat gambar. Salin prompt-nya, tempel di pembuat gambar pilihan Anda bersama gambar acuan kosong, lalu unggah hasilnya di sini. Lembar 12 kotak memberi foto depan, belakang, dan kedua samping, sehingga sisi itu tidak perlu ditebak.</p>
+          <a href="data/template12.png" download="acuan-12-kotak.png">Unduh gambar acuan kosong</a>
+          <label>Untuk<select id="acuanJenis"><option value="kostum">Orang berkostum</option><option value="hewan">Hewan asli</option></select></label>
+          <label id="acuanContoh">Contoh karakter<select id="acuanKarakter"><option value="">Isi sendiri</option></select></label>
+          <label>Kostum<input id="acuan_kostum" placeholder="mis. kostum harimau"></label>
+          <label>Tudung / kepala<input id="acuan_ciri" placeholder="mis. tudung kepala harimau bertelinga bulat"></label>
+          <label>Bahan dan warna<input id="acuan_bahan" placeholder="mis. bulu jingga bergaris hitam"></label>
+          <label>Anggota tambahan<input id="acuan_tambahan" placeholder="mis. ekor panjang"></label>
+          <label>Prompt<textarea id="acuanPrompt" rows="8"></textarea></label>
+          <button type="button" class="kedua" id="salinPrompt">Salin prompt</button>
+        </details>
         <button type="button" class="kedua" id="bukaProyek">Buka proyek tersimpan</button>
         <input type="file" id="berkasProyek" accept=".json,application/json" hidden>
       </section>
@@ -124,6 +145,46 @@
             <option value="samping">Samping, berdiri</option>
           </select>
         </label>
+        <div id="kotakManusia" hidden>
+          <label>Cara membentuk
+            <select id="caraBentuk">
+              <option value="auto">Otomatis (manusia: berlapis; lainnya: ikut siluet)</option>
+              <option value="manusia">Manusia berlapis: wajah, telinga, rambut, jari, pakaian</option>
+              <option value="siluet">Ikut garis luar foto (bentuk bebas)</option>
+            </select>
+          </label>
+          <div id="kotakPakaian" class="baris pakaian" hidden>
+            <label>Rambut / kepala
+              <select id="m_rambut" data-manusia="rambut">
+                <option value="">Otomatis</option><option value="botak">Botak</option><option value="pendek">Pendek</option>
+                <option value="sebahu">Sebahu</option><option value="panjang">Panjang</option><option value="kuncir">Kuncir</option>
+                <option value="topi">Topi</option><option value="tudung">Tudung</option>
+              </select>
+            </label>
+            <label>Lengan
+              <select id="m_lengan" data-manusia="lengan">
+                <option value="">Otomatis</option><option value="panjang">Panjang</option><option value="pendek">Pendek</option>
+                <option value="tanpa">Tanpa lengan</option>
+              </select>
+            </label>
+            <label>Bawahan
+              <select id="m_bawah" data-manusia="bawah">
+                <option value="">Otomatis</option><option value="panjang">Celana panjang</option>
+                <option value="pendek">Celana pendek</option><option value="rok">Rok / gaun</option>
+              </select>
+            </label>
+            <label>Lapisan luar
+              <select id="m_luar" data-manusia="luar">
+                <option value="">Otomatis</option><option value="tanpa">Tanpa</option><option value="mantel">Mantel / jubah</option>
+              </select>
+            </label>
+            <label>Alas kaki
+              <select id="m_sepatu" data-manusia="sepatu">
+                <option value="">Otomatis</option><option value="sepatu">Sepatu / bot</option><option value="telanjang">Telanjang</option>
+              </select>
+            </label>
+          </div>
+        </div>
         <label id="kotakKepala" hidden>Kepala objek menghadap ke
           <select id="kepala"><option value="kiri">Kiri gambar</option><option value="kanan">Kanan gambar</option></select>
         </label>
@@ -147,13 +208,28 @@
             <option value="kotak">Serong, benda berbentuk kotak (gedung, lemari, kardus)</option>
           </select>
         </label>
+        <div id="kotakMata" hidden>
+          <h3>Ketuk mata hewan</h3>
+          <p class="anjuran" id="mataStatus"></p>
+          <canvas id="mataSamping" class="papan penanda"></canvas>
+          <p class="kecil">Foto wajah: lingkaran merah harus pada kedua mata. Bila meleset, ketuk mata kiri lalu kanan.</p>
+          <canvas id="mataDepan" class="papan penanda"></canvas>
+        </div>
         <div id="infoJenis"></div>
       </section>
 
       <!-- aturan: dipakai sebelum dan sesudah proses -->
       <form id="aturan" class="kartu" hidden>
         <h2 id="judulAturan">Typologi, polygon &amp; pose</h2>
+        <label>Model generator 3D
+          <select name="mode3d" id="mode3d">
+            <option value="detailed" selected>Detailed 3D — mesin existing</option>
+            <option value="astra">Astra Minimalist — bentuk sederhana</option>
+          </select>
+          <span class="kecil" id="mode3dInfo">Detailed mempertahankan pengaturan kualitas dan detail saat ini.</span>
+        </label>
         <label class="cek"><input type="checkbox" name="gerak" checked> Pasang rangka dan gerakan</label>
+        <label class="cek"><input type="checkbox" name="bulu" checked> Bulu 3D (binatang berbulu, tampak depan)</label>
         <fieldset id="kotakPose" hidden>
           <legend>Pose yang diproses</legend>
           <div class="pilihan" id="pilihPose"></div>
@@ -169,6 +245,10 @@
         <label>Bahan permukaan
           <select name="bahan"><option value="">Otomatis dari klasifikasi</option></select>
         </label>
+        <label>Corak bahan dari database foto
+          <select name="corak" id="corak"><option value="">Tidak (ikuti foto saja)</option></select>
+        </label>
+        <img id="contohCorak" alt="Contoh corak bahan" width="96" height="96" hidden>
         <div class="baris">
           <label>Typologi
             <select name="topologi"><option value="quad" selected>Quad</option><option value="tri">Triangle</option></select>
@@ -239,6 +319,7 @@
           <button id="u-ply">PLY</button>
           <button id="u-png">Foto layar</button>
           <button id="simpanProyek2">Simpan proyek</button>
+          <button id="simpanCheckpoint">Simpan checkpoint geometri</button>
         </div>
         <p class="kecil">GLB memuat animasi pose terpilih. OBJ, STL, dan PLY berisi model diam pada tiap pose terpilih
           (pose yang dijeda diambil persis seperti yang tampil).</p>

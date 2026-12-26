@@ -28,6 +28,12 @@ const ATURAN = [
   [/\b(kertas|kardus|karton)\b/, "bahan kertas", { bahan: "kertas" }],
   [/\b(bulu|berbulu)\b/, "bahan bulu", { bahan: "bulu" }],
   [/\b(sisik|bersisik)\b/, "bahan sisik", { bahan: "sisik_reptil" }],
+  [/\b(sisik naga|kulit naga)\b/, "bahan sisik naga", { bahan: "sisik_naga" }],
+  [/\b(sisik ular|kulit ular)\b/, "bahan sisik ular", { bahan: "sisik_ular" }],
+  [/\b(bulu kucing)\b/, "bahan bulu kucing", { bahan: "bulu_kucing" }],
+  [/\b(denim|jins|jeans)\b/, "bahan denim", { bahan: "denim" }],
+  [/\b(wol|rajut)\b/, "bahan wol", { bahan: "wol" }],
+  [/\b(kulit samak|jaket kulit|mantel kulit|leather)\b/, "bahan kulit samak", { bahan: "kulit_samak" }],
 ];
 
 export function bacaDeskripsi(teks) {

@@ -170,7 +170,7 @@ export function buatViewer(wadah) {
     model.traverse(o => {
       if (!o.isMesh) return;
       o.frustumCulled = false;
-      if (o.material.map) {
+      if (o.material.map && !kulit) {          // mesh pertama = badan; berikutnya helai bulu
         kulit = o;
         Object.assign(o.material, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
       }

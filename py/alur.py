@@ -7,12 +7,17 @@ from scipy import ndimage
 import cetakan
 import gerak
 import hewan
+import katak
+import lembar
+import manusia
 import mekanik
+import kepala
 import mesher
 import miring
 import pindai
 import pose
 import rangka
+import satwa
 import templat
 
 HUMANOID = ("humanoid", "primata")
@@ -29,11 +34,37 @@ def titik_editor(tampilan_depan, param):
     img, _ = mesher.rapatkan(tampilan_depan)
     if param.get("cetakan") == "hewan":
         return hewan.titik_editor(img, param)
+    if param.get("cetakan") == "manusia":
+        return manusia.titik_editor(img, param)
+    if param.get("cetakan") == "katak":
+        return katak.titik_editor(img, param)
     if param.get("cetakan"):
         return cetakan.titik_editor(img, param)
     kel, opsi = param["keluarga"], param.get("opsi") or {}
     if kel in HUMANOID:
         sendi = rangka.sendi_otomatis(img[..., 3])
+        # Ujung kepala adalah titik akhir rantai leher -> kepala. Tanpa titik ini,
+        # pembentukan klip humanoid gagal saat pose.Rangka mencari UJUNG["kepala"].
+        if "kepala_atas" not in sendi and "kepala" in sendi and "leher" in sendi:
+            mask = img[..., 3] > 127
+            tinggi, lebar = mask.shape
+            cx = int(round(sendi["kepala"][0] * lebar))
+            y_leher = int(round(sendi["leher"][1] * tinggi))
+            radius = max(4, int(round(0.12 * tinggi)))
+            x0, x1 = max(0, cx - radius), min(lebar, cx + radius + 1)
+            area = mask[:max(1, y_leher), x0:x1]
+            ys, xs = np.nonzero(area)
+            if len(ys):
+                y_top = int(ys.min())
+                xs_top = xs[ys <= min(y_top + 2, area.shape[0] - 1)]
+                x_top = float(np.median(xs_top)) + x0
+                sendi["kepala_atas"] = [x_top / lebar, y_top / tinggi]
+            else:
+                # Cadangan geometris jika mask kepala tidak dapat dipisahkan.
+                dx = sendi["kepala"][0] - sendi["leher"][0]
+                dy = sendi["kepala"][1] - sendi["leher"][1]
+                sendi["kepala_atas"] = [sendi["kepala"][0] + 2.0 * dx,
+                                         sendi["kepala"][1] + 2.0 * dy]
         garis = []
         for j in rangka.SENDI:
             if j in rangka.INDUK:
@@ -79,18 +110,99 @@ def _satu_mesh(tampilan, p, target, lapor, catatan=None, **opsi):
     bentuk = mesher.Bentuk(tampilan, p, **opsi)
     v, q = mesher.bangun_mesh(bentuk, max(int(target), 200), p["halus"], lapor)
     if int(p.get("putaran", 0)) > 0:
-        v, hasil = mesher.sempurnakan(bentuk, v, q, int(p["putaran"]), lambda teks: lapor(teks, 70))
+        # pada manusia tarikan tepi justru membuat kepala berlempeng dan lengan bergerigi:
+        # siluetnya hanya diukur, mesh tidak diubah
+        putaran = 0 if bentuk.wajah else int(p["putaran"])
+        v, hasil = mesher.sempurnakan(bentuk, v, q, putaran, lambda teks: lapor(teks, 70))
         if catatan is not None:
             catatan.append(dict(hasil, luas=int(bentuk.mask.sum())))
+    if bentuk.wajah:
+        lapor("Memahat lekuk wajah...", 71)
+        v = mesher.ukir_wajah(bentuk, v, q)
     return bentuk, v, q
 
 
+def _badan_ramping(rapi):
+    """Badan ramping: tanpa kostum tebal, ekor, sirip, atau cangkang (tebal dari samping kecil).
+
+    Pada badan seperti ini foto samping menimpakan warna lengan ke pinggul dan sebaliknya, jadi badan
+    cukup diberi warna dari depan dan belakang. Kostum yang menonjol tetap memakai foto samping."""
+    ada = False
+    for nama in ("kiri", "kanan"):
+        if nama in rapi:
+            m = rapi[nama][..., 3] > 127
+            b = np.nonzero(m.any(1))[0]
+            t = b[-1] - b[0] + 1
+            ada = True
+            if np.percentile(m[b[0] + t // 5:b[0] + int(0.85 * t)].sum(1), 95) > 0.19 * t:
+                return False
+    return ada
+
+
+def _jalur_hewan(tampilan, p):
+    """Konfigurasi mesin hewan bila klasifikasinya hewan dan fotonya lengkap (depan, samping, atas)."""
+    if p.get("cetakan") or not {"depan", "atas"} <= set(tampilan) or not {"kiri", "kanan"} & set(tampilan):
+        return None
+    return satwa.konfigurasi(p.get("jenis_id"), p.get("keluarga"))
+
+
 def bangun(tampilan, param=None, lapor=lambda teks, persen: None):
+    """Bangun model dengan Detailed existing atau preset Astra Minimalist."""
+    param = dict(param or {})
+    mode = param.get("mode3d", "detailed")
+    if mode == "astra":
+        # Astra v0.2: profil kualitas seimbang. Tetap memakai mesin rekonstruksi
+        # bersama Detailed, tetapi tidak lagi memangkas resolusi terlalu agresif.
+        # Batas ini menjaga detail siluet dan kedalaman dari keenam tampilan.
+        param.update({
+            "poligon": min(max(int(param.get("poligon", 12000)), 10000), 16000),
+            "mutu": min(max(int(param.get("mutu", 768)), 640), 768),
+            "putaran": min(int(param.get("putaran", 2)), 2),
+            "halus": min(max(int(param.get("halus", 5)), 4), 5),
+            "kedalaman": min(float(param.get("kedalaman", 0.35)), 0.35),
+            "bagian": min(float(param.get("bagian", 0.35)), 0.35),
+            "relief": min(float(param.get("relief", 0.3)), 0.3),
+            "bulu": False,
+        })
+    tampilan = dict(tampilan)
+    petak = tampilan.pop("corak", None)
+    bulu = tampilan.pop("petak_bahan", None)          # close-up bulu/sisik dari lembar hewan
+    atur = _jalur_hewan(tampilan, param or {})
+    if atur is not None:
+        # hewan dengan banyak tampak: corak dilukis sendiri mengikuti posisi 3D, bukan di atas atlas
+        p = dict(mesher.DEFAULT, **(param or {}), satwa=atur)
+        if petak is not None:
+            bulu = petak
+        else:
+            p["corak_kuat"] = 0.5
+        p["petak_bahan"] = None if bulu is None else np.ascontiguousarray(bulu[..., :3])
+        dekat = tampilan.pop("wajah_dekat", None)         # dipakai untuk mata, hidung, mulut
+        p["wajah_dekat"] = None if dekat is None else np.ascontiguousarray(dekat[..., :3])
+        m = satwa.bangun(tampilan, p, lapor)
+        m["param"] = {k: v for k, v in p.items() if k not in ("petak_bahan", "satwa", "wajah_dekat")}
+        return m
+    m = _bangun(tampilan, param, lapor)
+    if petak is not None:
+        lapor("Menambahkan corak bahan...", 88)
+        lembar.pasang_corak(m, petak, float((param or {}).get("corak_kuat", 0.6)),
+                            (param or {}).get("corak_sasaran", "bahan"))
+    return m
+
+
+def _bangun(tampilan, param, lapor):
     p = dict(mesher.DEFAULT, **(param or {}))
+    tampilan = dict(tampilan)
+    dekat = tampilan.pop("wajah_dekat", None)          # foto close-up wajah: hanya untuk detail
+    if dekat is not None:
+        p["wajah_dekat"] = dekat
     if "depan" not in tampilan:
         raise ValueError("Foto utama (tampak depan) wajib ada.")
     if p.get("cetakan") == "hewan":
         return hewan.bangun(tampilan, p, lapor)
+    if p.get("cetakan") == "manusia":
+        return manusia.bangun(tampilan, p, lapor)
+    if p.get("cetakan") == "katak":
+        return katak.bangun(tampilan, p, lapor)
     if p.get("cetakan"):
         return cetakan.bangun(tampilan, p, lapor)
     kel = p.get("keluarga", "statis")
@@ -164,11 +276,19 @@ def bangun(tampilan, param=None, lapor=lambda teks, persen: None):
 
     # ------------------------------------------------ tekstur
     lapor("Melukis tekstur dari semua sisi...", 72)
-    atlas, normal = mesher.buat_atlas(rapi, p)
+    foto_atlas = {}
+    atlas, normal = mesher.buat_atlas(rapi, p, foto_atlas)
     v_semua, q_semua, uv_semua, sisi_semua, milik = [], [], [], [], []
     geser = 0
     for bentuk, v, q, n in mesh:
-        uv, sisi = mesher.petakan_uv(v, q, bentuk, set(rapi), p)
+        # manusia berdiri: pada foto samping lengan menutupi pinggang dan paha, jadi badan diwarnai dari
+        # depan dan belakang saja (kepala tetap memakai foto samping, lihat kepala.py)
+        ada = set(rapi) - ({"kiri", "kanan"} if bentuk.wajah and "belakang" in rapi and _badan_ramping(rapi)
+                           else set())
+        uv, sisi = mesher.petakan_uv(v, q, bentuk, ada, p)
+        kepala.lukis(bentuk, v, q, uv, sisi, foto_atlas["warna"], foto_atlas["alfa"], rapi, atlas,
+                     normal, p,
+                     mesher.M, mesher._peta_normal)
         v_semua.append(v)
         q_semua.append(q + geser)
         uv_semua.append(uv)
@@ -240,6 +360,8 @@ def bangun(tampilan, param=None, lapor=lambda teks, persen: None):
         v=v, muka=muka, uv=uv_muka, sisi=sisi_muka, normal=nv, atlas=atlas,
         peta_normal=normal, tepi=tepi, param=p, rig=rig,
         statistik=dict(
+            acuan="depan" if p.get("keluarga") == "humanoid" and {"depan", "belakang"} <= set(tampilan)
+            and {"kiri", "kanan"} & set(tampilan) else None,
             polygon=len(muka), jenis="triangle" if tri_mode else "quad",
             verteks=len(v), segitiga_glb=len(muka) if tri_mode else 2 * len(muka),
             tertutup_rapat=bool((pakai == 2).all()),
@@ -247,7 +369,8 @@ def bangun(tampilan, param=None, lapor=lambda teks, persen: None):
             tampilan=[s for s in mesher.SISI if s in rapi],
             bagian=len(mesh), tulang=0 if rig is None else len(rig["nama"]),
             gerakan=0 if rig is None else len(rig["klip"]) - 1,
-            siluet=halus_siluet, miring=laporan_miring))
+            siluet=halus_siluet, miring=laporan_miring,
+            audit_tampilan=getattr(bentuk, "audit_tampilan", {})))
 
 
 # ---------------------------------------------------------------- humanoid
@@ -269,13 +392,39 @@ def _siapkan_humanoid(titik, bentuk, v, q):
     for k, uv in titik.items():
         P[k], px[k] = _ke_3d(uv, bentuk, tengah)
     idx, bobot = rangka.bobot(_xy(v, bentuk), bentuk.mask, px, q)
+    if bentuk.sdf_samping is not None:
+        idx, bobot = _lepas_punggung(v, P, idx, bobot, bentuk.H)
     return dict(P=P, idx=idx, bobot=bobot)
+
+
+def _lepas_punggung(v, P, idx, bobot, tinggi):
+    """Ada foto samping: apa pun yang jauh di belakang / depan lengan (cangkang, sirip, ekor)
+    tidak ikut terangkat bersama lengan, melainkan ikut dada."""
+    penuh = np.zeros((len(v), len(rangka.SENDI)))
+    np.put_along_axis(penuh, idx.astype(int), 0, 1)
+    for k in range(idx.shape[1]):
+        np.add.at(penuh, (np.arange(len(v)), idx[:, k].astype(int)), bobot[:, k])
+    dada = rangka.SENDI.index("dada")
+    for sisi in "AB":
+        jauh = np.clip((np.abs(v[:, 2] - P["bahu" + sisi][2]) - 0.065 * tinggi) / (0.04 * tinggi), 0, 1)
+        for nama in ("bahu", "siku", "tangan"):
+            j = rangka.SENDI.index(nama + sisi)
+            pindah = penuh[:, j] * jauh
+            penuh[:, j] -= pindah
+            penuh[:, dada] += pindah
+    return rangka.rapikan_bobot(penuh)
+
+
+def _pertahankan_titik_ujung(r, posisi):
+    """Simpan titik endpoint non-sendinya untuk kebutuhan perhitungan klip."""
+    r.P.update({k: nilai for k, nilai in posisi.items() if k not in r.P})
+    return r
 
 
 def _humanoid(kel, data, v, ubah, daftar):
     P = {k: ubah(a) for k, a in data["P"].items()}
     idx, bobot = data["idx"], data["bobot"]
-    r = pose.Rangka(P, v, idx, bobot)
+    r = _pertahankan_titik_ujung(pose.Rangka(P, v, idx, bobot), P)
     if kel == "primata":
         daftar = list(PRIMATA) if daftar is None else [g for g in daftar if g in PRIMATA]
     klip, benda = pose.buat_klip(r, daftar)

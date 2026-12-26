@@ -2,6 +2,8 @@ import { bacaDeskripsi } from "./deskripsi.js";
 import { buatEditorTitik, buatKuas } from "./editor.js";
 import { buatKlasifikasi, opsiTemplat, saranBentuk } from "./klasifikasi.js";
 import { buatViewer } from "./viewer.js";
+import { pasangAcuan } from "./acuan.js";
+import { gambarMata } from "./mata.js";
 
 const $ = s => document.querySelector(s);
 const NAMA = ["depan", "belakang", "kiri", "kanan", "atas", "bawah", "miring", "miring2", "abaikan"];
@@ -120,7 +122,8 @@ function kotakRapat(p) {
 // ---------- 1. unggah ----------
 async function bacaGambar(file) {
   const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const sk = Math.min(1, 2048 / Math.max(bmp.width, bmp.height));
+  // lembar 12 kotak butuh piksel lebih banyak karena tiap kotaknya kecil
+  const sk = Math.min(1, ($("#jenisUnggah").value === "biasa" ? 2048 : 2560) / Math.max(bmp.width, bmp.height));
   const c = kanvas(Math.round(bmp.width * sk), Math.round(bmp.height * sk));
   c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
   return c;
@@ -163,12 +166,65 @@ function tambahPotongan(sumber, alpha, kotak, nama) {
   potongan.push(p);
 }
 
+// lembar acuan 12 kotak: mesin Python memotong depan, belakang, kiri, kanan dan membuang latarnya
+async function terimaLembar(c) {
+  const cara = $("#jenisUnggah").value;
+  const mendatar = c.width / c.height > 1.2 && c.width / c.height < 1.45 && c.width >= 800;
+  if (cara === "biasa" || (cara === "auto" && !mendatar)) return false;
+  const paksa = cara !== "auto";
+  const hasil = await panggil("lembar", { rgba: new Uint8Array(piksel(c).data), w: c.width, h: c.height, paksa,
+    isi: cara === "lembar" ? "manusia" : cara === "lembar_hewan" ? "hewan" : "auto" });
+  if (!hasil) {
+    if (paksa) throw new Error("Lembar tidak terbaca. Pastikan 4 kolom x 3 baris dengan urutan seperti acuan.");
+    return false;
+  }
+  potongan.length = 0;
+  let dekat = null;                                     // close-up wajah (kotak 7), untuk mempertajam wajah
+  let petak = null;                                     // close-up bulu/sisik lembar hewan
+  for (const b of hasil.bagian) {
+    const asli = kanvas(b.w, b.h), alpha = new Uint8Array(b.w * b.h);
+    const piksel4 = new Uint8ClampedArray(b.rgba);
+    if (b.nama === "petak_bahan") {
+      asli.getContext("2d").putImageData(new ImageData(piksel4, b.w, b.h), 0, 0);
+      petak = asli;
+      continue;
+    }
+    for (let i = 0; i < alpha.length; i++) {
+      alpha[i] = piksel4[i * 4 + 3];
+      piksel4[i * 4 + 3] = 255;
+    }
+    asli.getContext("2d").putImageData(new ImageData(piksel4, b.w, b.h), 0, 0);
+    if (b.nama === "wajah_dekat") {
+      dekat = asli;
+      continue;
+    }
+    const p = { asli, alpha, nama: b.nama };
+    segarkan(p);
+    potongan.push(p);
+  }
+  const depan = potongan.find(p => p.nama === "depan");
+  if (depan && dekat) depan.dekat = dekat;
+  if (depan && hasil.hewan) Object.assign(depan, { hewan: true, petak });
+  // bentuk mengikuti keempat foto, bukan cetakan manusia dari satu foto depan
+  $("#caraBentuk").value = "siluet";
+  // lembar manusia (juga yang berkostum) punya klasifikasi bawaan; jenis hewan harus dipilih pengguna
+  if (!jenis && !hasil.hewan) klasifikasi?.pilihId("OBJ-025");
+  aturManusia();
+  tambahLembar(c, new Uint8Array(c.width * c.height).fill(255));
+  return true;
+}
+
 async function terima(files) {
   const gambar = [...files].filter(f => f.type.startsWith("image/"));
   if (!gambar.length) return pesan("Pilih file gambar.");
+  let lembar = false;
   await sibuk(async () => {
     for (const file of gambar) {
       const c = await bacaGambar(file);
+      if (await terimaLembar(c)) {
+        lembar = true;
+        continue;
+      }
       const { alpha, cara } = await pisahkanLatar(c);
       const kotak = await panggil("pisahkan", { alpha, w: c.width, h: c.height, satukan: cara === "rumit" });
       if (!kotak.length) throw new Error(`Tidak ada objek terdeteksi pada ${file.name}.`);
@@ -184,6 +240,10 @@ async function terima(files) {
     gambarPotongan();
     tampilkanPeriksa();
   });
+  if (lembar) pesan(utama()?.hewan
+    ? "Lembar hewan terbaca: enam tampak dan corak bulu/sisik dipakai. Pilih klasifikasi hewannya, lalu buat 3D."
+    : "Lembar 12 kotak terbaca: depan, belakang, dan kedua samping dipakai. " +
+      "Periksa klasifikasinya (harus keluarga humanoid), lalu buat 3D.", true);
 }
 
 // ---------- 2. periksa ----------
@@ -220,14 +280,27 @@ const bukaKuas = buatKuas(
 function periksaFoto() {
   const p = utama(), a = $("#awas");
   let teks = "";
-  if (p && jenis?.keluarga === "kaki4" && cetakan() === "hewan")
+  if (lembarHewan()) {
+    if (jenis && !KELUARGA_HEWAN.includes(jenis.keluarga))
+      teks = "Foto ini lembar hewan, tetapi klasifikasinya bukan hewan. Pilih jenis hewannya.";
+  } else if (p && cetakan() === "katak")
+    teks = "Foto katak tampak depan: mata, mulut, perut, dan jari diukur dari foto; punggung dan kaki belakang "
+         + "dibentuk dari cetakan.";
+  else if (p && jenis?.keluarga === "kaki4" && cetakan() === "hewan")
     teks = "Foto tampak depan: kepala diambil dari foto; badan, empat kaki, dan ekor dibentuk dari cetakan, "
          + "dengan warna bulu dari foto.";
   else if (p && ["kaki4", "ikan", "paus"].includes(jenis?.keluarga) && !jenis.ekor
            && p.asli.width < p.asli.height * 0.95)
     teks = "Foto ini tampaknya dari depan. Klasifikasi ini memerlukan foto dari samping; "
          + "bila diteruskan, hasil 3D dan gerakannya akan rusak.";
+  if (p && cetakan() === "manusia")
+    teks = p.asli.width > p.asli.height * 0.95
+      ? "Cetakan manusia memerlukan foto seluruh badan, berdiri, dari depan. Foto ini terlalu lebar; periksa pemotongannya."
+      : "Manusia berlapis: pakai foto seluruh badan dari depan dengan lengan agak terbuka. Sisi yang tidak terlihat "
+        + "adalah perkiraan. Untuk wajah dan jari yang halus, pakai polygon 15.000 atau lebih.";
   if (jenis?.keluarga === "kaki4") $("#kotakKepala").hidden = cetakan() === "hewan";
+  if (lembarHewan()) for (const id of ["kotakKepala", "kotakSerong", "kotakHewan"]) $("#" + id).hidden = true;
+  aturMata().catch(e => pesan("Penanda mata gagal dimuat: " + e.message));
   a.textContent = teks;
   a.hidden = !teks;
 }
@@ -261,7 +334,18 @@ function gambarPotongan() {
       };
       tombol.append(b);
     }
-    div.append(judul, c, pilih, tombol);
+    const kualitas = document.createElement("p");
+  kualitas.className = "kecil kualitas-acuan";
+  kualitas.textContent = "Menilai kualitas tampak…";
+  div.append(judul, c, pilih, kualitas, tombol);
+  // Skor bersifat diagnostik; tidak pernah menghapus atau mengabaikan tampak otomatis.
+  panggil("nilai_referensi", { alpha: p.alpha, w: p.asli.width, h: p.asli.height })
+    .then(q => {
+      const label = q.level === "good" ? "Baik" : q.level === "review" ? "Perlu diperiksa" : "Kualitas rendah";
+      kualitas.textContent = `Kualitas input: ${label} (${q.score}/100)` +
+        (q.warnings?.length ? " — " + q.warnings.join(" ") : "");
+      kualitas.dataset.level = q.level;
+    }).catch(err => { kualitas.textContent = "Skor kualitas tidak tersedia: " + err.message; });
     return div;
   }));
   gambarTitik();
@@ -319,12 +403,55 @@ function tambahLembar(sumber, alpha) {
   $("#lembar").append(c);
 }
 
+// ---------- mata hewan ----------
+const perluMata = () => lembarHewan() && ["kaki4", "primata"].includes(jenis?.keluarga)
+  && potongan.some(p => p.nama === "kiri");
+let diingatkanMata = false;
+async function aturMata() {
+  const perlu = perluMata();
+  $("#kotakMata").hidden = !perlu;
+  if (!perlu) return;
+  const depan = utama(), samping = potongan.find(p => p.nama === "kiri");
+  const tampil = () => gambarMata({ samping, kotak: kotakRapat(samping), depan });
+  tampil();
+  if (depan.dekat && !depan.mataDepan) {           // usulan otomatis untuk foto wajah
+    depan.mataDepan = [];
+    const hasil = await panggil("mata", { rgba: new Uint8Array(piksel(depan.dekat).data),
+      w: depan.dekat.width, h: depan.dekat.height });
+    if (hasil && !depan.mataDepan.length) { depan.mataDepan = JSON.parse(hasil); tampil(); }
+  }
+}
+
 // ---------- titik rangka ----------
 const editor = buatEditorTitik($("#editorTitik"));
 const utama = () => potongan.find(p => p.nama === "depan");
 // foto serong: mobil memakai cetakan mobil, benda lain cetakan kotak
-const cetakan = () => jenis?.cetakan
+// manusia berlapis: otomatis untuk karakter manusia; untuk humanoid lain atas pilihan pengguna
+const bisaManusia = () => ["humanoid", "primata"].includes(jenis?.keluarga);
+const manusiaBerlapis = () => bisaManusia() && ($("#caraBentuk").value === "manusia"
+  || ($("#caraBentuk").value === "auto" && ["OBJ-025", "OBJ-026"].includes(jenis.id)));
+const pilihanPakaian = () => Object.fromEntries([...document.querySelectorAll("[data-manusia]")]
+  .filter(e => e.value).map(e => [e.dataset.manusia, e.value]));
+function aturManusia() {
+  $("#kotakManusia").hidden = !bisaManusia();
+  $("#kotakPakaian").hidden = !manusiaBerlapis();
+  if (manusiaBerlapis()) $("#kotakSerong").hidden = true;
+  else if (bisaManusia()) $("#kotakSerong").hidden = false;
+}
+// lembar hewan dibentuk dari semua tampaknya, tanpa cetakan
+const lembarHewan = () => !!utama()?.hewan;
+const KELUARGA_HEWAN = ["kaki4", "primata", "katak", "kadal", "kura", "burung", "burung_darat", "ikan", "paus",
+  "pari", "belut", "laba"];
+const cetakan = () => lembarHewan() ? null : jenis?.cetakan
+  ?? (manusiaBerlapis() ? "manusia" : null)
+  ?? (jenis?.keluarga === "katak" && katakDepan() ? "katak" : null)
   ?? (jenis?.keluarga === "kaki4" ? (hewanDepan() ? "hewan" : null) : $("#serong").value === "kotak" ? "kotak" : null);
+// katak: foto depan lebih lebar daripada tinggi, foto dari atas lebih memanjang
+function katakDepan() {
+  const pilih = $("#sudutHewan").value, p = utama();
+  if (pilih !== "auto") return pilih === "depan";
+  return !p || p.asli.width > p.asli.height * 1.1;
+}
 // hewan berkaki empat: foto dari depan lebih tinggi daripada lebar, foto samping sebaliknya
 function hewanDepan() {
   const pilih = $("#sudutHewan").value, p = utama();
@@ -337,6 +464,9 @@ const paramJenis = () => ({
   kepala: cetakan() === "mobil" ? $("#hidung").value : cetakan() ? "otomatis" : $("#kepala").value,
   cetakan: cetakan(), jenis_mobil: jenis.jenis_mobil, sudut: $("#sudutFoto").value, jenis_id: jenis.id,
   kira: klasifikasi.kira(jenis, form.elements.bahan.value),
+  ...(cetakan() === "manusia" && {
+    manusia: pilihanPakaian(), daftar_bahan: klasifikasi.semuaBahan(), bahan_pakaian: form.elements.bahan.value,
+  }),
 });
 const kunciTitik = () => [jenis.id, $("#kepala").value, cetakan(), $("#sudutFoto").value, $("#hidung").value].join("|");
 
@@ -350,7 +480,19 @@ async function siapkanTitik(p) {
 
 async function gambarTitik() {
   const p = utama();
-  $("#judulTitik").textContent = cetakan() === "hewan"
+  if (lembarHewan()) {                          // rangka dipasang otomatis dari semua tampak
+    $("#judulTitik").textContent = "Lembar hewan tidak memerlukan titik";
+    $("#editorTitik").hidden = true;
+    return;
+  }
+  if (cetakan() === "katak") {                   // katak dikenali otomatis, tidak ada titik untuk digeser
+    $("#judulTitik").textContent = "Cetakan katak tidak memerlukan titik";
+    $("#editorTitik").hidden = true;
+    return;
+  }
+  $("#judulTitik").textContent = cetakan() === "manusia"
+    ? "Titik tubuh dan wajah (geser mata, mulut, dagu, atau sendi yang kurang pas)"
+    : cetakan() === "hewan"
     ? "Garis leher (geser bila kepala terpotong salah, lalu proses lagi)"
     : cetakan()
     ? "Titik pencocokan foto (geser bila tekstur meleset, lalu proses lagi)"
@@ -375,6 +517,7 @@ $("#kepala").addEventListener("change", gambarTitik);
 for (const id of ["sudutFoto", "hidung"]) $("#" + id).addEventListener("change", gambarTitik);
 $("#sudutHewan").addEventListener("change", () => { periksaFoto(); gambarTitik(); });
 $("#serong").addEventListener("change", () => { isiPose(); gambarTitik(); });
+$("#caraBentuk").addEventListener("change", () => { aturManusia(); periksaFoto(); gambarTitik(); });
 $("#deteksiTitik").onclick = () => { const p = utama(); if (p) { delete p.titik; gambarTitik(); } };
 
 // ---------- aturan ----------
@@ -401,6 +544,13 @@ function angka() {
 }
 const awalForm = bacaForm();
 angka();
+const mode3d = $("#mode3d");
+const mode3dInfo = $("#mode3dInfo");
+if (mode3d) mode3d.addEventListener("change", () => {
+  mode3dInfo.textContent = mode3d.value === "astra"
+    ? "Astra v0.1 memakai preset geometri lebih ringan pada mesin anatomi existing. Detail tekstur, relief, dan iterasi dikurangi; mode ini masih tahap awal."
+    : "Detailed mempertahankan pengaturan kualitas dan detail saat ini.";
+});
 form.addEventListener("input", e => { if (e.target.id !== "deskripsi") angka(); });
 $("#deskripsi").addEventListener("change", () => {
   const { setelan, dikenali } = bacaDeskripsi($("#deskripsi").value);
@@ -455,7 +605,22 @@ form.addEventListener("submit", async e => {
   const ganda = nama.find((n, i) => nama.indexOf(n) !== i);
   if (ganda) return pesan(`Ada dua potongan bernama '${LABEL[ganda]}'. Ubah salah satu.`);
 
+  if (lembarHewan() && !KELUARGA_HEWAN.includes(jenis.keluarga))
+    return pesan("Foto ini lembar hewan. Pilih klasifikasi hewannya dulu (mamalia, burung, ikan, reptil, ...).");
+
   const param = { ...bacaForm(), ...paramJenis(), gerakan: tercentang("pilihPose"), deskripsi: $("#deskripsi").value };
+  if (perluMata()) {
+    const mata = potongan.find(p => p.nama === "kiri").mata;
+    if (mata) {
+      param.titik_wajah = { mata_samping: mata };
+      if (utama().mataDepan?.length === 2) param.titik_wajah.mata_depan = utama().mataDepan;
+    } else if (!diingatkanMata) {
+      diingatkanMata = true;
+      document.body.dataset.tab = "setelan";
+      $("#kotakMata").scrollIntoView({ behavior: "smooth", block: "center" });
+      return pesan("Ketuk dulu mata pada foto samping supaya wajahnya tidak ganda. Tekan lagi untuk melewati.");
+    }
+  }
   const dipilih = jenis;
   $("#ok").disabled = true;
   langkah(3);
@@ -463,9 +628,22 @@ form.addEventListener("submit", async e => {
     const tampilan = dipakai.map(p => ({ nama: p.nama, w: p.asli.width, h: p.asli.height, rgba: rgba(p) }));
     const p = utama();
     // pada cetakan, titik hanya dikirim bila sudah pernah dibuat (dan mungkin digeser)
-    if (cetakan() ? p.titik && p.kunciTitik === kunciTitik() : param.gerak) {
+    if (cetakan() === "katak" || lembarHewan()) {
+      // tidak ada titik rangka yang dikirim
+    } else if (cetakan() ? p.titik && p.kunciTitik === kunciTitik() : param.gerak) {
       await siapkanTitik(p);
       param.titik = structuredClone(p.titik.titik);
+    }
+    if (p.dekat) tampilan.push({ nama: "wajah_dekat", w: p.dekat.width, h: p.dekat.height,
+      rgba: new Uint8Array(piksel(p.dekat).data) });
+    if (p.petak) tampilan.push({ nama: "petak_bahan", w: p.petak.width, h: p.petak.height,
+      rgba: new Uint8Array(piksel(p.petak).data) });
+    // pilihan otomatis hanya untuk pori kulit manusia
+    const corak = lembarHewan() && $("#corak").value === "auto" ? null : await ambilCorak?.(p.canvas);
+    if (corak) {
+      tampilan.push(corak.tampilan);
+      param.corak_kuat = corak.kuat;
+      param.corak_sasaran = corak.sasaran;
     }
     const hasil = await panggil("bangun", { tampilan, param });
     tahap("hasil");
@@ -517,6 +695,41 @@ function daftarPose() {
 }
 $("#jeda").onchange = e => viewer?.jeda(e.target.checked);
 $("#laju").oninput = e => { $("#o_laju").value = e.target.value + "×"; viewer?.laju(+e.target.value); };
+const ACUAN_UTAMA = {
+  samping: "Acuan utama: samping kiri–kanan. Tampak lain melengkapi lebar, lekuk, dan wajah.",
+  depan: "Acuan utama: depan–belakang. Samping kiri–kanan melengkapi tebal dan lekuk.",
+  atas: "Acuan utama: atas–bawah. Depan, belakang, dan samping melengkapi.",
+  seimbang: "Dua pasang tampak sama dominan, jadi keduanya dipakai setara.",
+};
+
+const AMBANG_MIRIP = 90;
+const PASANGAN = { depan: ["depan", "belakang"], samping: ["kiri", "kanan"], atas: ["atas", "bawah"] };
+const NAMA_SISI = { depan: "Depan", belakang: "Belakang", kiri: "Kiri", kanan: "Kanan", atas: "Atas", bawah: "Bawah" };
+
+// hasil putaran "potret model, cocokkan dengan acuan, perbaiki" (py/cocokkan.py)
+function barisKemiripan(k) {
+  const angka = x => x.toLocaleString("id", { maximumFractionDigits: 1 });
+  const sisi = Object.keys(NAMA_SISI).filter(n => n in k.akhir);
+  const baris = [`Kemiripan dengan gambar acuan setelah ${k.putaran} putaran (awal → akhir): ` +
+    sisi.map(n => `${NAMA_SISI[n]} ${angka(k.awal[n])} → ${angka(k.akhir[n])}%`).join(", ") + "."];
+  const rata = h => angka(sisi.reduce((t, n) => t + h[n], 0) / sisi.length);
+  baris.push(`Rata-rata tiap putaran: ${k.riwayat.map(rata).join(" → ")}% (target ${AMBANG_MIRIP}%, naik 1% tiap putaran). ` +
+    "Perbaikan hanya dipakai bila tidak ada sisi yang turun.");
+  const kurang = sisi.filter(n => k.akhir[n] < AMBANG_MIRIP);
+  if (!kurang.length) {
+    baris.push(`Semua sisi sudah di atas ${AMBANG_MIRIP}%.`);
+    return baris;
+  }
+  baris.push(`Masih di bawah ${AMBANG_MIRIP}%: ${kurang.map(n => NAMA_SISI[n]).join(", ")}. ` +
+    (k.alasan === "batas putaran" ? "Berhenti di batas putaran." : "Berhenti karena nilainya sudah hampir tidak bisa naik lagi."));
+  const beda = Object.entries(k.acuan_cocok).filter(([p, v]) => v < AMBANG_MIRIP && PASANGAN[p].some(n => kurang.includes(n)));
+  if (beda.length)
+    baris.push("Gambar acuannya sendiri tidak sama bentuk: " +
+      beda.map(([p, v]) => `${PASANGAN[p].join("–")} hanya cocok ${angka(v)}%`).join(", ") +
+      ". Satu model 3D tidak bisa persis sama dengan keduanya; samakan pose antargambar untuk nilai lebih tinggi.");
+  return baris;
+}
+
 function tampilkanInfo() {
   const { hasil, jenis: j } = riwayat[versi];
   const s = hasil.statistik;
@@ -524,12 +737,30 @@ function tampilkanInfo() {
   const baris = [
     `${j.l3} · ${s.polygon.toLocaleString("id")} ${s.jenis} · ${s.verteks.toLocaleString("id")} verteks · ` +
     `${s.segitiga_glb.toLocaleString("id")} segitiga di GLB · ${s.tertutup_rapat ? "tertutup rapat" : "ada celah"} · ` +
-    `${x} × ${y} × ${z} cm · ${s.tulang} sendi · ${s.gerakan} gerakan · tampak: ${s.tampilan.map(n => LABEL[n]).join(", ")}`];
-  if (s.cetakan?.jenis === "hewan")
+    `${x} × ${y} × ${z} cm · ${s.tulang} sendi · ${s.gerakan} gerakan · ${s.helai ? `bulu 3D ${s.helai.toLocaleString("id")} helai · ` : ""}tampak: ${s.tampilan.map(n => s.acuan && s.acuan !== "depan" ? LABEL[n].replace(" (utama)", "") : LABEL[n]).join(", ")}`];
+  if (s.cetakan?.jenis === "manusia") {
+    const k = s.cetakan.kenali;
+    const luar = k.luar === "mantel" ? "mantel, " : "";
+    const bawah = { panjang: "celana panjang", pendek: "celana pendek", rok: "rok" }[k.bawah];
+    const lengan = { panjang: "lengan panjang", pendek: "lengan pendek", tanpa: "tanpa lengan" }[k.lengan];
+    baris.push(`Manusia berlapis, dikenali: kepala ${k.rambut}, ${lengan}, ${luar}${bawah}, ` +
+      `${k.sepatu === "sepatu" ? "bersepatu" : "kaki telanjang"}. Bila ada yang keliru, ubah di "Cara membentuk" lalu proses lagi.`);
+    baris.push(`${s.cetakan.terfoto}% permukaan memakai foto; sisanya (terutama belakang) perkiraan dari warna foto dan bahan.`);
+  } else if (s.cetakan?.jenis === "katak")
+    baris.push(`Cetakan katak: ${s.cetakan.jari} ujung jari dan ${s.cetakan.mata_terbaca ? "kedua mata" : "perkiraan letak mata"} `
+      + `dari foto; ${s.cetakan.terfoto}% permukaan memakai foto, punggung dan bagian tersembunyi adalah perkiraan.`);
+  else if (s.kepala_mata)
+    baris.push("Kepala dipatok pada mata yang ditandai: dua mata dan dua telinga.");
+  else if (s.cetakan?.jenis === "hewan")
     baris.push(`Cetakan hewan: wajah dari foto (${s.cetakan.terfoto}% permukaan); badan, kaki, dan ekor dari cetakan.`);
   else if (s.cetakan)
     baris.push(`Cetakan ${s.cetakan.jenis}: garis luar cocok ${s.cetakan.cocok}%, sudut kamera ${Math.abs(s.cetakan.sudut)}°. ` +
       `${s.cetakan.terfoto}% permukaan memakai foto (termasuk cerminannya); sisanya diisi warna dan gambar tiruan.`);
+  if (s.pindaian)
+    baris.push(`Pindaian tiga pasang tampak: depan–belakang ${s.pindaian.depan}%, samping kiri–kanan ${s.pindaian.samping}%, ` +
+      `atas–bawah ${s.pindaian.atas}% (100% = paling dominan).`);
+  if (s.acuan in ACUAN_UTAMA) baris.push(ACUAN_UTAMA[s.acuan]);
+  if (s.kemiripan) baris.push(...barisKemiripan(s.kemiripan));
   if (s.siluet)
     baris.push(`Penyempurnaan: kecocokan garis luar ${s.siluet.awal}% → ${s.siluet.akhir}% (${s.siluet.putaran} putaran).`);
   for (const m of s.miring ?? [])
@@ -549,7 +780,12 @@ function tampilkanInfo() {
       versi = i;
       isiForm(r.param);
       $("#serong").value = r.param.cetakan === "kotak" ? "kotak" : "lurus";
+      $("#caraBentuk").value = r.param.cetakan === "manusia" ? "manusia"
+        : ["humanoid", "primata"].includes(r.param.keluarga) ? "siluet" : "auto";
+      for (const e of document.querySelectorAll("[data-manusia]")) e.value = r.param.manusia?.[e.dataset.manusia] ?? "";
+      aturManusia();
       if (r.param.keluarga === "kaki4") $("#sudutHewan").value = r.param.cetakan === "hewan" ? "depan" : "samping";
+      if (r.param.keluarga === "katak") $("#sudutHewan").value = r.param.cetakan === "katak" ? "depan" : "samping";
       isiCentang($("#pilihPose"), gerakanJenis(), n => r.param.gerakan.includes(n));
       $("#deskripsi").value = r.param.deskripsi;
       await viewer.muat(r.hasil.glb, r.hasil.garis, false);
@@ -599,16 +835,56 @@ async function gambarDariUrl(url) {
   c.getContext("2d").drawImage(img, 0, 0);
   return c;
 }
-$("#simpanProyek").onclick = $("#simpanProyek2").onclick = () => {
-  const data = {
+$("#simpanCheckpoint").onclick = async () => {
+  if (versi < 0 || !riwayat[versi]?.hasil?.nomor) return pesan("Belum ada model yang dapat disimpan.");
+  await sibuk(async () => {
+    const data = await panggil("ekspor_checkpoint_geometri", { nomor: riwayat[versi].hasil.nomor });
+    if (!data) throw new Error("Checkpoint tidak tersedia di memori. Proses model kembali.");
+    unduh(data, `checkpoint-geometri-v${versi + 1}.zip`);
+    pesan("Checkpoint geometri berhasil disiapkan. Simpan file ZIP ini sebagai cadangan geometri.", true);
+  });
+};
+function proyekKeData() {
+  return {
     aplikasi: "gambar3d", jenis: jenis?.id ?? null, kepala: $("#kepala").value,
     sudut: { sudutFoto: $("#sudutFoto").value, hidung: $("#hidung").value, serong: $("#serong").value,
-             sudutHewan: $("#sudutHewan").value }, deskripsi: $("#deskripsi").value,
+             sudutHewan: $("#sudutHewan").value, caraBentuk: $("#caraBentuk").value,
+             ...Object.fromEntries([...document.querySelectorAll("[data-manusia]")].map(e => [e.id, e.value])) },
+    deskripsi: $("#deskripsi").value,
     aturan: bacaForm(), pose: tercentang("pilihPose"),
     potongan: potongan.map(p => ({ nama: p.nama, asli: p.asli.toDataURL("image/png"), alpha: alphaKeGambar(p),
-      titik: p.titik ?? null, kunciTitik: p.kunciTitik ?? null })),
+      titik: p.titik ?? null, kunciTitik: p.kunciTitik ?? null, dekat: p.dekat?.toDataURL("image/png") ?? null,
+      hewan: p.hewan ?? false, petak: p.petak?.toDataURL("image/png") ?? null })),
   };
-  unduh(new TextEncoder().encode(JSON.stringify(data)), "proyek-gambar3d.json");
+}
+function bytesKeBase64(bytes) {
+  let biner = "";
+  const langkah = 0x8000;
+  for (let i = 0; i < bytes.length; i += langkah)
+    biner += String.fromCharCode(...bytes.subarray(i, i + langkah));
+  return btoa(biner);
+}
+function base64KeBytes(teks) {
+  const biner = atob(teks), hasil = new Uint8Array(biner.length);
+  for (let i = 0; i < biner.length; i++) hasil[i] = biner.charCodeAt(i);
+  return hasil;
+}
+$("#simpanProyek").onclick = $("#simpanProyek2").onclick = async () => {
+  await sibuk(async () => {
+    const proyek = proyekKeData();
+    let checkpoint = null;
+    if (versi >= 0 && riwayat[versi]?.hasil?.nomor) {
+      const bytes = await panggil("ekspor_checkpoint_geometri", { nomor: riwayat[versi].hasil.nomor });
+      if (bytes) checkpoint = bytesKeBase64(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+    }
+    const paket = { aplikasi: "gambar3d", jenisPaket: "proyek-lengkap", versiPaket: 1,
+      proyek, checkpointGeometri: checkpoint,
+      catatanCheckpoint: checkpoint ? "Cadangan geometri disertakan dan divalidasi saat dibuka; model aktif tetap dibangun ulang dari foto dan parameter." :
+        "Tidak ada model aktif saat penyimpanan; foto dan parameter proyek tetap disimpan." };
+    unduh(new TextEncoder().encode(JSON.stringify(paket)), "proyek-gambar3d-lengkap.json");
+    pesan(checkpoint ? "Paket proyek dan cadangan geometri berhasil disimpan." :
+      "Paket proyek tersimpan. Belum ada geometri aktif untuk disertakan.", true);
+  });
 };
 $("#bukaProyek").onclick = () => $("#berkasProyek").click();
 $("#berkasProyek").onchange = async e => {
@@ -617,19 +893,35 @@ $("#berkasProyek").onchange = async e => {
   if (!file) return;
   await sibuk(async () => {
     $("#teksProses").textContent = "Membuka proyek...";
-    const data = JSON.parse(await file.text());
-    if (data.aplikasi !== "gambar3d" || !data.potongan?.length) throw new Error("Ini bukan file proyek Gambar3D.");
+    const paket = JSON.parse(await file.text());
+    if (paket.aplikasi !== "gambar3d") throw new Error("Ini bukan file proyek Gambar3D.");
+    const data = paket.jenisPaket === "proyek-lengkap" ? paket.proyek : paket;
+    if (paket.jenisPaket === "proyek-lengkap" && paket.versiPaket !== 1)
+      throw new Error("Versi paket proyek tidak didukung.");
+    if (!data?.potongan?.length) throw new Error("Proyek tidak berisi foto referensi.");
+    let infoCheckpoint = null, modelDipulihkan = null;
+    if (paket.jenisPaket === "proyek-lengkap" && paket.checkpointGeometri) {
+      const bytes = base64KeBytes(paket.checkpointGeometri);
+      infoCheckpoint = await panggil("validasi_checkpoint_geometri", { data: bytes });
+      if (!infoCheckpoint?.valid) throw new Error("Cadangan geometri tidak lolos validasi.");
+      try { modelDipulihkan = await panggil("pulihkan_checkpoint_geometri", { data: bytes }); }
+      catch (e) { console.warn("Mesh checkpoint tidak dapat dipulihkan; foto proyek tetap dibuka.", e); }
+    }
     const baru = [];
     for (const d of data.potongan) {
       const asli = await gambarDariUrl(d.asli), a = piksel(await gambarDariUrl(d.alpha)).data;
       const p = { asli, alpha: new Uint8Array(asli.width * asli.height), nama: NAMA.includes(d.nama) ? d.nama : "abaikan" };
       for (let i = 0; i < p.alpha.length; i++) p.alpha[i] = a[i * 4];
       segarkan(p);
+      if (d.dekat) p.dekat = await gambarDariUrl(d.dekat);
+      if (d.hewan) p.hewan = true;
+      if (d.petak) p.petak = await gambarDariUrl(d.petak);
       baru.push([p, d]);
     }
     $("#kepala").value = data.kepala;
     if (data.jenis) klasifikasi.pilihId(data.jenis);
     for (const [id, v] of Object.entries(data.sudut ?? {})) $("#" + id).value = v;
+    aturManusia();
     isiPose();
     isiForm(data.aturan);
     $("#deskripsi").value = data.deskripsi;
@@ -640,6 +932,22 @@ $("#berkasProyek").onchange = async e => {
     }));
     tampilkanPeriksa();
     gambarPotongan();
+    if (modelDipulihkan) {
+      tahap("hasil");
+      document.body.dataset.tab = "gerak";
+      $("#s-gerak").hidden = $("#s-unduh").hidden = false;
+      viewer ??= buatViewer($("#viewer"));
+      await viewer.muat(modelDipulihkan.glb, modelDipulihkan.garis, false);
+      daftarPose();
+      riwayat.push({ hasil: modelDipulihkan, param: modelDipulihkan.param ?? bacaForm(), foto: viewer.foto(), jenis });
+      versi = riwayat.length - 1;
+      tampilkanInfo();
+      $("#judulAturan").textContent = "Ubah aturan, lalu proses lagi";
+      $("#ok").textContent = "Proses lagi";
+      pesan(`Proyek dan mesh berhasil dipulihkan ke viewer (${modelDipulihkan.vertex_count.toLocaleString("id-ID")} verteks, ${modelDipulihkan.face_count.toLocaleString("id-ID")} muka). Rig dan klip animasi tidak termasuk checkpoint ini.`, true);
+    } else if (infoCheckpoint) {
+      pesan(`Foto dan parameter proyek dipulihkan. Cadangan geometri terverifikasi (${infoCheckpoint.vertex_count.toLocaleString("id-ID")} verteks, ${infoCheckpoint.face_count.toLocaleString("id-ID")} muka), tetapi tidak kompatibel untuk pemulihan langsung; proses ulang model dari foto.`, true);
+    } else if (paket.jenisPaket === "proyek-lengkap") pesan(paket.catatanCheckpoint || "Proyek berhasil dibuka.", true);
   });
 };
 function tampilkanPeriksa() {
@@ -687,8 +995,13 @@ buatKlasifikasi(baru => {
     if (bahan) form.elements.bahan.value = bahan;
     isiBahan(baru);
   }
+  aturManusia();
   isiPose();
   for (const p of potongan) delete p.titik;
   periksaFoto();
   gambarTitik();
 }).then(k => { klasifikasi = k; if (jenis) isiBahan(jenis); }).catch(e => pesan("Data klasifikasi gagal dimuat: " + e.message));
+
+let ambilCorak = null;
+pasangAcuan(pesan).then(f => { ambilCorak = f; })
+  .catch(() => pesan("Database prompt dan corak tidak termuat. Cek folder data/."));

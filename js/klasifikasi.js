@@ -79,7 +79,13 @@ export async function buatKlasifikasi(berubah) {
       : "Pilih sampai sub-klasifikasi; anjuran sudut foto muncul di sini.";
     $("#kotakKepala").hidden = aktif?.foto !== "samping";
     $("#kotakSudut").hidden = !aktif?.cetakan;
-    $("#kotakHewan").hidden = aktif?.keluarga !== "kaki4";
+    const katak = aktif?.keluarga === "katak";
+    $("#kotakHewan").hidden = !["kaki4", "katak"].includes(aktif?.keluarga);
+    const sudut = $("#sudutHewan").options;
+    sudut[1].text = katak ? "Depan (duduk, menghadap kamera)" : "Depan (berdiri atau duduk)";
+    sudut[2].text = katak ? "Dari atas" : "Samping, berdiri";
+    if (katak) $("#anjuran").textContent = "Foto katak dari depan (duduk, kedua mata dan keempat kaki terlihat) "
+      + "memberi hasil paling mirip. Foto dari atas juga bisa.";
     $("#kotakSerong").hidden = !!aktif?.cetakan || aktif?.keluarga === "kaki4";
     berubah(aktif);
   }
@@ -117,7 +123,7 @@ export async function buatKlasifikasi(berubah) {
              lain: ganti ? null : ilmu.bahan[t.lain] ?? null, kepala: ganti ? null : ilmu.bahan[t.kepala] ?? null };
   };
   const bahanDari = (e, ganti) => ilmu.bahan[ganti || e.kira.bahan];
-  return { ambil: () => aktif, data, kira, bahanDari, pilihId: id => pilihEntri(data.find(e => e.id === id)) };
+  return { ambil: () => aktif, data, kira, bahanDari, semuaBahan: () => ilmu.bahan, pilihId: id => pilihEntri(data.find(e => e.id === id)) };
 }
 
 // bentuk awal yang disarankan: benda pipih/buatan tidak digembungkan seperti makhluk hidup

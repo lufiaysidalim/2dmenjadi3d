@@ -17,6 +17,8 @@ from scipy.spatial import cKDTree
 
 import perkiraan
 import pindai
+import kepala
+import wajah
 
 PETA = 512      # resolusi peta 2D pada sisi terpanjang tampilan depan (bisa dinaikkan lewat "mutu")
 M = 6           # margin kosong di sekeliling peta
@@ -80,19 +82,81 @@ def rentang_per_baris(mask):
             ndimage.gaussian_filter1d(akhir, 1.2).astype(np.float32))
 
 
+def _ramping_lengan(mask, half, c):
+    """Foto samping menutupi lengan dengan badan, jadi tebal lengan dibatasi oleh lebarnya sendiri."""
+    ys, xs = np.nonzero(mask)
+    y0, tinggi = ys.min(), ys.max() - ys.min() + 1
+    atas = slice(y0 + int(0.04 * tinggi), y0 + int(0.2 * tinggi))
+    sumbu = float(np.median(np.nonzero(mask[atas])[1]))
+    bahu = float(np.median(c[y0 + int(0.22 * tinggi)]))
+    lengan = np.zeros(mask.shape, np.float32)
+    batas = np.zeros(mask.shape, np.float32)
+    for j in range(y0 + int(0.2 * tinggi), y0 + int(0.68 * tinggi)):
+        ujung = np.flatnonzero(np.diff(np.r_[0, mask[j].astype(np.int8), 0]))
+        for x0, x1 in ujung.reshape(-1, 2):
+            if abs((x0 + x1) / 2 - sumbu) > 0.125 * tinggi and x1 - x0 < 0.13 * tinggi:
+                lengan[j, x0:x1] = 1
+                batas[j, x0:x1] = max(2.0, 0.55 * (x1 - x0))
+    # di atas ketiak lengan menyatu dengan badan: batas tebalnya diteruskan ke arah bahu dan
+    # dilonggarkan bertahap, supaya tidak ada tepi menonjol tempat lengan mulai terpisah
+    naik = max(3, int(0.09 * tinggi))
+    for sisi in (-1, 1):
+        ada = [j for j in np.flatnonzero(lengan.any(axis=1))
+               if (np.flatnonzero(lengan[j]) - sumbu).max() * sisi > 0
+               or (np.flatnonzero(lengan[j]) - sumbu).min() * sisi > 0]
+        if not ada:
+            continue
+        j0 = ada[0]
+        kolom = np.flatnonzero(lengan[j0])
+        kolom = kolom[(kolom - sumbu) * sisi > 0]
+        if not len(kolom):
+            continue
+        lebar_l = len(kolom)
+        for j in range(max(y0, j0 - naik), j0):
+            garis = np.flatnonzero(mask[j])
+            if not len(garis):
+                continue
+            tepi = garis.max() if sisi > 0 else garis.min()
+            x0, x1 = sorted((int(tepi), int(tepi - sisi * lebar_l)))
+            t = (j0 - j) / naik
+            daerah = np.s_[j, max(x0, 0):x1 + 1]
+            lengan[daerah] = mask[daerah]
+            batas[daerah] = np.maximum(batas[daerah], max(2.0, 0.55 * lebar_l) * (1 + 1.6 * t * t)) * mask[daerah]
+    if not lengan.any():
+        return half, c
+    # peralihan halus di ketiak
+    halus = cv2.GaussianBlur(lengan, (0, 0), tinggi / 90)
+    w = np.where(mask, np.clip(halus / np.maximum(cv2.GaussianBlur(mask.astype(np.float32), (0, 0), tinggi / 90),
+                                                   1e-3), 0, 1), 0)
+    lebar = cv2.GaussianBlur(batas, (0, 0), tinggi / 90) / np.maximum(halus, 1e-3)
+    tipis = np.minimum(half, np.where(halus > 1e-3, lebar, half))
+    half = half * (1 - w) + tipis * w
+    c = c * (1 - w) + bahu * w
+    return half.astype(np.float32), c.astype(np.float32)
+
+
 class Bentuk:
     """Semua peta 2D yang menentukan volume objek (satuan: piksel peta)."""
 
     def __init__(self, tampilan, p, datar=None, garis=None, relief=None):
         """datar: (setengah_tebal) untuk benda mekanik berbentuk lempeng."""
         depan = tampilan["depan"]
+        self.buang_serpih = p.get("keluarga") in ("humanoid", "primata")
+        self.wajah = None
+        temuan = wajah.cari(depan, p.get("wajah_dekat")) if datar is None and p.get("wajah", True) and self.buang_serpih else None
         sk = int(p.get("mutu", PETA)) / max(depan.shape[:2])
         self.W = W = max(8, round(depan.shape[1] * sk))
         self.H = H = max(8, round(depan.shape[0] * sk))
+        self.audit_tampilan = {}
         besar = (H + 2 * M, W + 2 * M)
 
         mask = np.zeros(besar, bool)
         mask[M:-M, M:-M] = ubah_ukuran(depan[..., 3], W, H) > 127
+        if temuan:                              # ubun-ubun dibulatkan: ujung runcing sisa latar dipangkas
+            batas = int(temuan["mata"] * sk) + M
+            bulat_ = cv2.morphologyEx(mask.astype(np.uint8), cv2.MORPH_OPEN,
+                                      cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (17, 17))) > 0
+            mask[:batas] = bulat_[:batas]
         d = ndimage.distance_transform_edt(mask).astype(np.float32)
         jendela = int(2 * np.percentile(d[mask], 95)) | 1
         R = ndimage.maximum_filter(d, size=max(3, jendela))
@@ -116,7 +180,11 @@ class Bentuk:
             prof = 1 - bulat * (1 - profil_baris(mask))
             half = ((b - a) / 2)[:, None] * prof
             c = np.repeat(pusat[:, None], W + 2 * M, axis=1).astype(np.float32)
+            if temuan:
+                half, c = self._pisahkan_telinga(mask, half, c, (b - a) / 2, bulat, temuan, sk, H)
             self.sdf_samping = jarak_bertanda(sm)
+            if p.get("keluarga") in ("humanoid", "primata"):
+                half, c = _ramping_lengan(mask, half, c)
         if atas is not None:
             am = np.zeros((D + 2 * M, W + 2 * M), bool)
             am[M:-M, M:-M] = atas
@@ -166,6 +234,22 @@ class Bentuk:
             rel[nama] = cv2.GaussianBlur(penuh, (0, 0), 0.8) * amp * tepi
             ada = True
         self.amp = amp if ada else 0.0
+        if temuan:
+            # satuan mesh: titik tengah foto = (0, 0), x ke kanan, y ke bawah
+            self.wajah = dict(cx=temuan["cx"] * sk - W / 2, mata=temuan["mata"] * sk - H / 2,
+                              mulut=temuan["mulut"] * sk - H / 2, R=temuan["R"] * sk,
+                              kuat=1.0 if temuan["kulit"] else 0.4)
+            # kepala jauh lebih lebar daripada wajah = memakai tudung / helm
+            garis_mata = np.flatnonzero(mask[int(np.clip(self.wajah["mata"] + H / 2 + M, 0, besar[0] - 1))])
+            tengah_x = self.wajah["cx"] + W / 2 + M
+            putus = np.flatnonzero(np.diff(garis_mata) > 1)
+            deret = np.split(garis_mata, putus + 1) if len(garis_mata) else []
+            lebar = next((len(d) for d in deret if d[0] <= tengah_x <= d[-1]), 0)
+            self.wajah["tudung"] = lebar > 1.5 * 2 * self.wajah["R"]
+            yy, xx = np.mgrid[0:besar[0], 0:besar[1]].astype(np.float32)
+            r = wajah.koordinat(self.wajah, xx - (W / 2 + M - 0.5), yy - (H / 2 + M - 0.5))[2]
+            redam = np.clip((r - 0.95) / 0.4, 0, 1).astype(np.float32)
+            rel["depan"] = rel["depan"] * redam          # bayangan wajah tidak dijadikan tonjolan
 
         zf = c + half + rel["depan"]
         zb = c - half - rel["belakang"]
@@ -186,6 +270,64 @@ class Bentuk:
         self.zmax = float(max(self.zf[mask].max(), 2))
         self.tebal = tebal
 
+    @staticmethod
+    def _pisahkan_telinga(mask, half, c, dalam, bulat, temuan, sk, H):
+        """Telinga menonjol pada siluet depan jangan ikut setebal kepala (jadi "piringan"):
+        kepala dibentuk tanpa telinga, lalu telinga dibuat tipis di tengah-belakang."""
+        mata, mulut, R = temuan["mata"] * sk + M, temuan["mulut"] * sk + M, temuan["R"] * sk
+        kolom = int(temuan["cx"] * sk + M)
+        atas = int(np.argmax(mask.any(axis=1)))
+        bawah = int(min(mulut + 0.5 * (mulut - mata), len(mask) - 1))
+        kiri, kanan, baris = [], [], []
+        for y in range(atas, bawah + 1):
+            garis = mask[y]
+            if not garis[kolom]:
+                continue
+            putus_kiri = np.flatnonzero(~garis[:kolom])
+            putus_kanan = np.flatnonzero(~garis[kolom:])
+            kiri.append(putus_kiri[-1] + 1 if len(putus_kiri) else 0)
+            kanan.append(kolom + (putus_kanan[0] if len(putus_kanan) else len(garis) - kolom) - 1)
+            baris.append(y)
+        if len(baris) < 12 or max(kanan) - min(kiri) > 4 * 2 * R:      # tudung besar: biarkan
+            return half, c
+        # telinga berada di antara garis mata dan bawah hidung: garis kepala di situ ditarik lurus
+        # dari atas ke bawah telinga, dan apa pun yang menonjol di luarnya dianggap telinga
+        jarak = mulut - mata
+        # tonjolan pendek 1-3 baris (sisa garis latar yang menempel) dipangkas dulu
+        rata_kiri = ndimage.median_filter(np.array(kiri), size=11, mode="nearest")
+        rata_kanan = ndimage.median_filter(np.array(kanan), size=11, mode="nearest")
+        for i, y in enumerate(baris):
+            if mata - 0.2 * jarak < y < mulut:
+                if rata_kiri[i] - kiri[i] >= 2:
+                    mask[y, kiri[i]:rata_kiri[i]] = False
+                    kiri[i] = rata_kiri[i]
+                if kanan[i] - rata_kanan[i] >= 2:
+                    mask[y, rata_kanan[i] + 1:kanan[i] + 1] = False
+                    kanan[i] = rata_kanan[i]
+        ya, yb = mata - 0.2 * jarak, mata + 0.95 * jarak
+        kiri_a, kiri_b = np.interp((ya, yb), baris, kiri)
+        kanan_a, kanan_b = np.interp((ya, yb), baris, kanan)
+        inti = mask.copy()
+        telinga = np.zeros_like(mask)
+        for y, a, b in zip(baris, kiri, kanan):
+            if not ya < y < mata + 0.75 * jarak:        # di bawah itu rahang, bukan telinga
+                continue
+            a0 = int(round(kiri_a + (kiri_b - kiri_a) * (y - ya) / (yb - ya)))
+            b0 = int(round(kanan_a + (kanan_b - kanan_a) * (y - ya) / (yb - ya)))
+            if a0 - a >= 2:
+                inti[y, a:a0] = False
+                telinga[y, a:a0] = True
+            if b - b0 >= 2:
+                inti[y, b0 + 1:b + 1] = False
+                telinga[y, b0 + 1:b + 1] = True
+        if telinga.sum() < 6:
+            return half, c
+        prof = 1 - bulat * (1 - profil_baris(inti))
+        half = np.where(inti, dalam[:, None] * prof, half).astype(np.float32)
+        c = np.where(telinga, c - 0.08 * dalam[:, None], c).astype(np.float32)
+        half = np.where(telinga, 0.22 * R, half).astype(np.float32)
+        return half, c
+
     def _gabung_samping(self, t, H):
         daftar = []
         for nama in ("kiri", "kanan"):
@@ -200,13 +342,54 @@ class Bentuk:
         return np.mean([ubah_ukuran(a, D, H).astype(np.float32) for a in daftar], axis=0) > 127
 
     def _gabung_atas(self, t, W, D):
+        # Pada humanoid berdiri, kamera dari atas/bawah tidak menghasilkan siluet
+        # footprint tubuh yang sebanding dengan tampak depan/samping: kepala, bahu,
+        # lengan, dan kaki saling menutupi atau berubah pose. Memaksakannya sebagai
+        # volume footprint akan merusak geometri. Gunakan empat ortografis utama.
+        if self.buang_serpih:
+            for nama in ("atas", "bawah"):
+                if nama in t:
+                    self.audit_tampilan[nama] = {
+                        "status": "tidak_digunakan",
+                        "alasan": "objek humanoid berdiri: tampak atas/bawah bukan siluet footprint seluruh tubuh yang sebanding; hindari kendala geometri yang menyesatkan"
+                    }
+            return None
         daftar = []
         for nama in ("atas", "bawah"):
-            if nama in t:
-                a = t[nama][..., 3]
-                if nama == "bawah":
-                    a = a[::-1]
-                daftar.append(a)
+            if nama not in t:
+                continue
+            a = t[nama][..., 3]
+            mask = a > 127
+            ys, xs = np.nonzero(mask)
+            if len(xs) < 20:
+                self.audit_tampilan[nama] = {"status": "ditolak", "alasan": "siluet kosong/tidak cukup"}
+                continue
+            # Jika kedalaman sudah diketahui dari tampak samping, rasio lebar/kedalaman
+            # pada tampak atas/bawah harus sebanding dengan rasio lebar/depth model.
+            # Panel dengan pose atau skala kamera berbeda tidak boleh dipaksakan
+            # menjadi kendala volume karena akan merusak geometri dari tampak lain.
+            rasio = float((xs.max() - xs.min() + 1) / (ys.max() - ys.min() + 1))
+            if D is not None:
+                diharapkan = float(W / D)
+                selisih = abs(rasio / max(diharapkan, 1e-6) - 1.0)
+                if selisih > 0.18:
+                    self.audit_tampilan[nama] = {
+                        "status": "ditolak_konsistensi",
+                        "rasio_terukur": round(rasio, 3),
+                        "rasio_diharapkan": round(diharapkan, 3),
+                        "selisih_relatif": round(selisih, 3),
+                        "alasan": "rasio lebar/kedalaman tidak konsisten dengan tampak depan dan samping; kemungkinan pose atau skala berbeda"
+                    }
+                    continue
+                self.audit_tampilan[nama] = {
+                    "status": "diterima",
+                    "rasio_terukur": round(rasio, 3),
+                    "rasio_diharapkan": round(diharapkan, 3),
+                    "selisih_relatif": round(selisih, 3)
+                }
+            if nama == "bawah":
+                a = a[::-1]
+            daftar.append(a)
         if not daftar:
             return None
         if D is None:
@@ -214,12 +397,19 @@ class Bentuk:
         return np.mean([ubah_ukuran(a, W, D).astype(np.float32) for a in daftar], axis=0) > 127
 
     def medan(self, res):
-        """Volume F[x,y,z] bernilai positif di dalam objek."""
+        """Volume F[x,y,z] bernilai positif di dalam objek, beserta koordinat tiap sumbunya.
+
+        Di daerah wajah jarak antar titik x dan y dibuat lebih rapat."""
         W, H = self.W, self.H
         zmin, zmax = self.zmin, self.zmax
         s = max(W, H, zmax - zmin) / res
         xs = np.arange(-W / 2 - 2 * s, W / 2 + 2 * s + 1e-3, s, dtype=np.float32)
         ys = np.arange(-H / 2 - 2 * s, H / 2 + 2 * s + 1e-3, s, dtype=np.float32)
+        if self.wajah:
+            w = self.wajah
+            xs = _rapatkan_sumbu(xs, w["cx"] - 1.25 * w["R"], w["cx"] + 1.25 * w["R"], s)
+            dy = w["mulut"] - w["mata"]                     # sumbu y volume mengarah ke atas
+            ys = _rapatkan_sumbu(ys, -(w["mulut"] + 1.1 * dy), -(w["mata"] - 0.9 * dy), s)
         zs = np.arange(zmin - 2 * s, zmax + 2 * s + 1e-3, s, dtype=np.float32)
 
         def ambil(peta, kolom, baris):
@@ -245,15 +435,31 @@ class Bentuk:
             sa = ambil(self.sdf_atas, kolom, kz)        # [z, x]
             np.minimum(F, (sa.T + self.amp + s)[:, None, :], out=F)
         F = ndimage.gaussian_filter(F, 0.55)
+        if self.buang_serpih:                   # pecahan kecil yang melayang dibuang
+            label, n = ndimage.label(F > 0)
+            if n > 1:
+                luas = np.bincount(label.ravel())[1:]
+                F[np.isin(label, 1 + np.flatnonzero(luas < 0.012 * luas.max()))] = -s
         for sumbu in range(3):
             tepi = [slice(None)] * 3
             for i in (0, -1):
                 tepi[sumbu] = i
                 F[tuple(tepi)] = -s
-        return F, np.array([xs[0], ys[0], zs[0]]), s
+        return F, (xs, ys, zs), s
 
 
 # ---------------------------------------------------------------- mesh
+def _rapatkan_sumbu(x, a, b, s, faktor=0.4):
+    """Sisipkan titik lebih rapat di selang [a, b], dengan peralihan bertahap di kedua ujungnya."""
+    hasil = [float(x[0])]
+    akhir = float(x[-1])
+    while hasil[-1] < akhir:
+        k = hasil[-1]
+        jauh = max(a - k, k - b, 0.0) / (3 * s)
+        hasil.append(k + s * (faktor + (1 - faktor) * min(jauh, 1.0)))
+    return np.array(hasil, np.float32)
+
+
 def _rapikan_voxel(F):
     """Hilangkan voxel yang hanya bersentuhan diagonal (penyebab mesh tidak rapat)."""
     for _ in range(20):
@@ -330,14 +536,17 @@ def bangun_mesh(bentuk, target_quad, halus, lapor=lambda teks, persen: None):
     res, terbaik = 72.0, None
     for putaran in range(6):
         lapor(f"Membentuk volume 3D (putaran {putaran + 1})...", 30 + putaran * 6)
-        F, asal, s = bentuk.medan(res)
+        F, sumbu, s = bentuk.medan(res)
         v, q = surface_nets(F)
         if not len(q):
             res *= 1.6
             continue
         selisih = abs(len(q) - target_quad) / target_quad
         if terbaik is None or selisih < terbaik[0]:
-            terbaik = (selisih, asal + v * s, q)
+            # sumbu: daftar posisi tiap garis kisi (kisi tak seragam) atau titik asal saja (kisi seragam)
+            v = np.stack([sumbu[k] + v[:, k] * s if np.ndim(sumbu[k]) == 0
+                          else np.interp(v[:, k], np.arange(len(sumbu[k])), sumbu[k]) for k in range(3)], 1)
+            terbaik = (selisih, v, q)
         baru = float(np.clip(res * np.sqrt(target_quad / len(q)), 8, 420))
         if selisih < 0.03 or abs(baru - res) < 0.5:
             break
@@ -434,6 +643,22 @@ def sempurnakan(bentuk, v, q, putaran, lapor=lambda teks: None):
     return v_terbaik, dict(awal=round(float(awal), 2), akhir=round(float(terbaik), 2), putaran=k)
 
 
+def _lapis_depan(bentuk, x, y, z):
+    """Apakah titik berada di separuh depan badan."""
+    kolom = x + bentuk.W / 2 + M - 0.5
+    baris = bentuk.H / 2 - y + M - 0.5
+    tengah = ndimage.map_coordinates((bentuk.zf + bentuk.zb) / 2, [baris, kolom], order=1, mode="nearest")
+    return z > tengah
+
+
+def ukir_wajah(bentuk, v, q):
+    def profil(y):                                          # y mesh, ke bawah
+        baris = bentuk.H / 2 + y + M - 0.5
+        kolom = np.full_like(baris, bentuk.wajah["cx"] + bentuk.W / 2 + M - 0.5)
+        return ndimage.map_coordinates(bentuk.zf, [baris, kolom], order=1, mode="nearest")
+    return wajah.ukir(v, q, bentuk.wajah, _lapis_depan(bentuk, v[:, 0], v[:, 1], v[:, 2]), profil)
+
+
 def segitigakan(v, q):
     """Belah tiap quad pada diagonal yang lebih pendek."""
     d02 = np.sum((v[q[:, 0]] - v[q[:, 2]]) ** 2, 1)
@@ -470,7 +695,31 @@ def _peta_normal(rgb, kuat):
     return (n * 127.5 + 127.5).round().astype(np.uint8)
 
 
-def buat_atlas(tampilan, p):
+def _samakan_nada(F, mf, B, mb):
+    """Foto belakang sering lebih gelap. Nadanya disamakan dengan foto depan di sepanjang pinggir
+    siluet, tempat keduanya bertemu di sisi badan, supaya sambungannya tidak terlihat."""
+    n = 256
+    kecil = lambda a: cv2.resize(a, (n, n), interpolation=cv2.INTER_AREA)
+    f = kecil(F).astype(np.float32)
+    b = kecil(B)[:, ::-1].astype(np.float32)                 # dicerminkan: sejajar dengan depan
+    m = (kecil(mf.astype(np.uint8) * 255) > 200) & (kecil(mb.astype(np.uint8) * 255)[:, ::-1] > 200)
+    if m.sum() < 500:
+        return B
+    # nada rata-rata tiap bagian (per tungkai, per ketinggian) pada kedua foto; bukan hanya piksel
+    # paling tepi, karena warna di sambungan diambil agak ke dalam siluet
+    bobot = m.astype(np.float32)
+    halus = lambda a: cv2.GaussianBlur(a, (0, 0), sigmaX=5, sigmaY=4)
+    bawah = halus(bobot)
+    medan = halus((f - b) * bobot[..., None]) / np.maximum(bawah, 1e-4)[..., None]
+    medan = np.clip(medan, -60, 60)
+    # hanya di dekat pinggir siluet; tengah punggung dibiarkan seperti fotonya
+    jarak = cv2.distanceTransform(m.astype(np.uint8), cv2.DIST_L2, 3)
+    medan *= np.exp(-(jarak / 15.0) ** 2)[..., None]
+    medan = cv2.resize(medan[:, ::-1], (B.shape[1], B.shape[0]), interpolation=cv2.INTER_LINEAR)
+    return np.clip(B + medan, 0, 255).astype(np.uint8)
+
+
+def buat_atlas(tampilan, p, isi_warna=None):
     T = int(p["tekstur"])
     pad = 4
     isi = T - 2 * pad
@@ -485,7 +734,10 @@ def buat_atlas(tampilan, p):
         mode = kira["isi"] if kira else "perkiraan"
     dx = dy = serat = None
     v_leher = 0.0
-    if kira:
+    # corak perkiraan (batu, sisik, pori ...) hanya untuk menutup kekurangan informasi; bila foto
+    # depan, belakang, dan samping ada, detailnya sudah dari foto dan jangan ditimpa
+    lengkap = "belakang" in warna and ("kiri" in warna or "kanan" in warna)
+    if kira and not lengkap:
         v_leher = perkiraan.leher_v(mf) if kira.get("bentuk") == "badan" else 0.0
         dx, dy, serat = perkiraan.detail(F, mf, kira, tampilan["depan"].shape[:2], v_leher)
     if serat is None:
@@ -504,6 +756,19 @@ def buat_atlas(tampilan, p):
         if mode == "polos":
             dasar = np.median(F[mf], axis=0)
             B = (ubah_ukuran(ubah_ukuran(B, 12, 12), isi, isi) * 0.35 + dasar * 0.65).astype(np.uint8)
+
+    dekat = p.get("wajah_dekat")
+    if dekat is not None:
+        temuan = wajah.cari(tampilan["depan"], dekat)
+        if temuan:
+            h0, w0 = tampilan["depan"].shape[:2]
+            sx, sy = isi / w0, isi / h0
+            asal = dict(cx=temuan["cx"] * sx, mata=temuan["mata"] * sy, mulut=temuan["mulut"] * sy,
+                        Rx=temuan["R"] * sx, sx=sx, sy=sy)
+            F = warna["depan"] = kepala.tempel_dekat(F, mf, asal, dekat)
+
+    if "belakang" in warna and p.get("keluarga") in ("humanoid", "primata"):
+        B = warna["belakang"] = _samakan_nada(F, mf, B, alpha["belakang"])
 
     atlas = np.zeros((2 * T, 3 * T, 3), np.uint8)
     normal = np.zeros_like(atlas)
@@ -531,6 +796,8 @@ def buat_atlas(tampilan, p):
         for tujuan, sumber in ((atlas, petak), (normal, nm)):
             tujuan[y:y + T, x:x + T] = cv2.copyMakeBorder(
                 sumber, pad, pad, pad, pad, cv2.BORDER_REPLICATE)
+    if isi_warna is not None:
+        isi_warna.update(warna=warna, alfa=alpha)
     return atlas, normal
 
 
@@ -582,6 +849,13 @@ def petakan_uv(v, q, bentuk, ada, p):
     baru = cx + np.sign(dx) * np.minimum(np.hypot(dx, dz) * np.sin(gulung),
                                          np.maximum(setengah - 4, 0))
     xi = np.where(sudut > PI4, baru, kolom)
+    di_wajah = np.zeros(len(q), bool)
+    if bentuk.wajah:
+        tengah_quad = v[q].mean(axis=1)
+        r = wajah.koordinat(bentuk.wajah, tengah_quad[:, 0], -tengah_quad[:, 1])[2]
+        # termasuk dinding tepi tudung: foto samping di situ memuat kulit wajah, jadi jangan dipakai
+        di_wajah = (r < 1.75) & (n[:, 2] > 0.15) & _lapis_depan(bentuk, *tengah_quad.T)
+        xi[di_wajah] = kolom[di_wajah]
     yi = baris.copy()
     for _ in range(4):
         titik = [yi, xi]
@@ -612,6 +886,7 @@ def petakan_uv(v, q, bentuk, ada, p):
         pilih = (nilai > skor) & (nilai > 0.7) & _terlihat(pusat, sumbu, tanda, sel)
         sisi[pilih], skor[pilih] = nomor, nilai[pilih]
 
+    sisi[di_wajah] = 0
     zmin, zmax = v[:, 2].min(), v[:, 2].max()
     Dz = max(zmax - zmin, 1e-6)
     atas_y = (H / 2 - y) / H
