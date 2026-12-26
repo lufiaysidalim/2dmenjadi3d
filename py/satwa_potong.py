@@ -397,9 +397,41 @@ def _ada_pelat(m):
     return bool(lurus > 0.3 * len(x))
 
 
+def rasio_samping_tubuh(m):
+    """Estimasi lebar tubuh dari baris-baris siluet, lebih tahan terhadap senjata/aksesori.
+
+    Bounding-box global mudah membesar oleh kapak, tongkat, ekor tipis, atau ornamen.
+    Di sini lebar diukur per baris pada rentang vertikal inti, lalu dipakai persentil
+    ke-75 agar tonjolan yang hanya muncul pada sedikit baris tidak mendominasi.
+    """
+    m = np.asarray(m, dtype=bool)
+    ys, xs = np.nonzero(m)
+    if len(ys) < 300:
+        return None
+    y0, y1 = int(ys.min()), int(ys.max())
+    tinggi = y1 - y0 + 1
+    if tinggi < 20:
+        return None
+    awal, akhir = y0 + int(0.12 * tinggi), y0 + int(0.90 * tinggi)
+    lebar_baris = []
+    for y in range(awal, max(awal + 1, akhir)):
+        x = np.flatnonzero(m[y])
+        if len(x) >= 3:
+            # Persentil mengurangi pengaruh satu-dua piksel liar hasil segmentasi.
+            lebar_baris.append(float(np.percentile(x, 98) - np.percentile(x, 2) + 1))
+    if len(lebar_baris) < 8:
+        return None
+    return float(np.percentile(lebar_baris, 75) / tinggi)
+
+
 def lembar_hewan(rgba, paksa=False):
-    """True bila lembar 12 kotak berisi hewan. Manusia berdiri dilihat dari samping selalu jauh lebih
-    tinggi daripada lebar (rasio di bawah 0,75), hewan sebaliknya (sekitar 1 ke atas)."""
+    """Deteksi konservatif lembar hewan dari lebar tubuh pada dua tampak samping.
+
+    Tidak memakai bounding-box global: aksesori yang melebar hanya pada sebagian
+    baris (misalnya senjata karakter) tidak boleh otomatis mengubah manusia menjadi
+    hewan. Kasus ambigu diperlakukan sebagai lembar umum/manusia; pengguna tetap
+    dapat memilih mode hewan secara eksplisit.
+    """
     kotak = lembar.kotak(rgba, paksa)
     if kotak is None:
         return False
@@ -407,10 +439,11 @@ def lembar_hewan(rgba, paksa=False):
     for nama in ("kiri", "kanan"):
         x, y, w, h = kotak[lembar.ISI.index(nama)]
         m = topeng(rgba[y:y + h, x:x + w, :3].copy())
-        ys, xs = np.nonzero(m)
-        if len(ys) > 300:
-            rasio.append((np.ptp(xs) + 1) / (np.ptp(ys) + 1))
-    return bool(rasio) and float(np.mean(rasio)) > 0.85
+        nilai = rasio_samping_tubuh(m)
+        if nilai is not None:
+            rasio.append(nilai)
+    # Perlu bukti lebar yang konsisten; satu tampak yang melebar saja belum cukup.
+    return len(rasio) == 2 and float(np.mean(rasio)) > 0.85 and min(rasio) > 0.68
 
 
 def potong_lembar(rgba, paksa=False):

@@ -496,3 +496,9 @@ Catatan v0.2.85: pada humanoid berdiri, panel atas/bawah dicatat tetapi tidak di
 
 
 Versi pengembangan: **0.2.86**. Ekstraktor kini memanfaatkan panel close-up tekstur/bulu untuk baking atlas hewan, dan audit skinning hewan diperbaiki agar sesuai dengan penyimpanan bobot sparse top-4. Perbaikan validator tidak berarti kualitas deformasi anatomi telah tervalidasi.
+
+
+Versi pengembangan: **0.2.87**. Ekspor GLB memilih diagonal quad berdasarkan kualitas triangulasi. Peringatan quad silang pada mesh sumber tetap dipertahankan dan harus diperbaiki pada tahap pembentukan geometri.
+
+
+Versi pengembangan: **0.2.88**. Klasifikasi otomatis lembar manusia/hewan dibuat lebih konservatif dengan ukuran lebar tubuh per baris untuk mengurangi salah deteksi akibat senjata atau aksesori yang melebar.

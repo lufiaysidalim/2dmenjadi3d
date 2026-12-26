@@ -16,16 +16,53 @@ def _gambar(rgb, ekstensi, opsi=()):
     return data.tobytes()
 
 
+def _pilih_diagonal_quad(vertices, muka):
+    """Pilih diagonal quad berdasarkan validitas dua segitiga, bukan panjang saja.
+
+    Untuk quad cekung, diagonal terpendek dapat berada di luar poligon dan
+    menghasilkan segitiga terbalik. Kandidat dinilai dari luas minimum,
+    konsistensi normal, dan panjang diagonal. Bila keduanya terlipat (mis.
+    quad silang/non-planar ekstrem), pilih kandidat paling stabil; audit mesh
+    tetap menjadi sumber peringatan dan tidak dihapus oleh fungsi ini.
+    """
+    v = np.asarray(vertices, dtype=np.float64)
+    f = np.asarray(muka, dtype=np.int64)
+    p = v[f]  # (N,4,3)
+    pola02 = np.array([[0, 1, 2], [0, 2, 3]], dtype=np.int64)
+    pola13 = np.array([[0, 1, 3], [1, 2, 3]], dtype=np.int64)
+    hasil = np.zeros(len(f), dtype=bool)  # True = diagonal 1-3
+    skala = np.maximum(np.max(np.linalg.norm(
+        p[:, :, None, :] - p[:, None, :, :], axis=-1), axis=(1, 2)), 1e-15)
+    for pilih, pola in ((False, pola02), (True, pola13)):
+        tri = p[:, pola, :]
+        n = np.cross(tri[:, :, 1] - tri[:, :, 0],
+                     tri[:, :, 2] - tri[:, :, 0])
+        area2 = np.linalg.norm(n, axis=-1)
+        cosine = np.sum(n[:, 0] * n[:, 1], axis=-1) / np.maximum(
+            area2[:, 0] * area2[:, 1], 1e-30)
+        valid = (np.all(area2 > (skala[:, None] ** 2 * 1e-12), axis=1)
+                 & (cosine >= -1e-6))
+        score = (np.minimum(area2[:, 0], area2[:, 1]) / (skala ** 2)
+                 + np.clip(cosine, -1, 1) * 0.25)
+        if not pilih:
+            skor02, valid02 = score, valid
+        else:
+            # Diagonal 1-3 dipilih jika satu-satunya kandidat valid, atau
+            # jika kedua kandidat valid/tidak valid tetapi skornya lebih baik.
+            hasil = np.where(valid & ~valid02, True,
+                             np.where(valid02 & ~valid, False, score > skor02))
+    return hasil
+
+
 def _segitiga(m):
-    """Kembalikan (indeks verteks, uv per sudut) dalam bentuk segitiga."""
+    """Kembalikan (indeks verteks, uv per sudut) dengan diagonal quad tervalidasi."""
     muka, uv = m["muka"], m["uv"]
     if muka.shape[1] == 3:
         return muka, uv
-    v = m["v"]
-    d02 = np.sum((v[muka[:, 0]] - v[muka[:, 2]]) ** 2, 1)
-    d13 = np.sum((v[muka[:, 1]] - v[muka[:, 3]]) ** 2, 1)
-    pola = np.where((d02 <= d13)[:, None, None],
-                    np.array([[0, 1, 2], [0, 2, 3]]), np.array([[0, 1, 3], [1, 2, 3]]))
+    pilih13 = _pilih_diagonal_quad(m["v"], muka)
+    pola = np.where(pilih13[:, None, None],
+                    np.array([[0, 1, 3], [1, 2, 3]]),
+                    np.array([[0, 1, 2], [0, 2, 3]]))
     i = np.arange(len(muka))[:, None, None]
     return muka[i, pola].reshape(-1, 3), uv[i, pola].reshape(-1, 3, 2)
 
