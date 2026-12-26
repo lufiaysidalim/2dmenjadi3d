@@ -1,0 +1,780 @@
+{
+ "daftar": [
+  {
+   "id": "sisik_trenggiling",
+   "nama": "Sisik trenggiling",
+   "bahan": "sisik_reptil",
+   "kuat": 1.0,
+   "warna": [
+    "#9a785e",
+    "#c0a48b",
+    "#573c2a"
+   ],
+   "file": "tekstur/sisik_trenggiling.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "kitin_labalaba",
+   "nama": "Kulit laba-laba berbulu",
+   "bahan": "kitin",
+   "kuat": 0.8,
+   "warna": [
+    "#53453e",
+    "#2a211b",
+    "#82746e"
+   ],
+   "file": "tekstur/kitin_labalaba.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "duri_landak",
+   "nama": "Duri dan bulu landak",
+   "bahan": "bulu",
+   "kuat": 1.0,
+   "warna": [
+    "#392a1e",
+    "#675544",
+    "#a69482"
+   ],
+   "file": "tekstur/duri_landak.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "kulit_hiu",
+   "nama": "Kulit hiu",
+   "bahan": "kulit_tebal",
+   "kuat": 0.35,
+   "warna": [
+    "#54616b",
+    "#343f48",
+    "#78848d"
+   ],
+   "file": "tekstur/kulit_hiu.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "sisik_ikan_mas",
+   "nama": "Sisik ikan mas",
+   "bahan": "sisik_ikan",
+   "kuat": 0.9,
+   "warna": [
+    "#a85124",
+    "#d88d49",
+    "#f1cd8d"
+   ],
+   "file": "tekstur/sisik_ikan_mas.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "bulu_singa",
+   "nama": "Bulu pendek singa",
+   "bahan": "bulu",
+   "kuat": 0.55,
+   "warna": [
+    "#9e7043",
+    "#754b25",
+    "#c49c6e"
+   ],
+   "file": "tekstur/bulu_singa.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "surai_singa",
+   "nama": "Surai singa",
+   "bahan": "rambut",
+   "kuat": 0.7,
+   "warna": [
+    "#402714",
+    "#755232",
+    "#b0865c"
+   ],
+   "file": "tekstur/surai_singa.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "sisik_bunglon",
+   "nama": "Sisik butir bunglon",
+   "bahan": "sisik_reptil",
+   "kuat": 0.8,
+   "warna": [
+    "#6f7f4d",
+    "#a5b37f",
+    "#38421f"
+   ],
+   "file": "tekstur/sisik_bunglon.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "bulu_zebra",
+   "nama": "Bulu belang zebra",
+   "bahan": "bulu",
+   "kuat": 0.35,
+   "warna": [
+    "#2f2822",
+    "#c2b8ab",
+    "#7f7469"
+   ],
+   "file": "tekstur/bulu_zebra.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "bulu_merpati",
+   "nama": "Bulu sayap merpati",
+   "bahan": "bulu_burung",
+   "kuat": 0.8,
+   "warna": [
+    "#909196",
+    "#717277",
+    "#4c4c51"
+   ],
+   "file": "tekstur/bulu_merpati.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "sisik_ular",
+   "nama": "Sisik ular",
+   "bahan": "sisik_ular",
+   "kuat": 0.9,
+   "warna": [
+    "#7a6c53",
+    "#413625",
+    "#b5ab98"
+   ],
+   "file": "tekstur/sisik_ular.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "bulu_kucing",
+   "nama": "Bulu kucing lebat",
+   "bahan": "bulu_kucing",
+   "kuat": 0.6,
+   "warna": [
+    "#9e7f60",
+    "#bfa284",
+    "#72553c"
+   ],
+   "file": "tekstur/bulu_kucing.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "kulit_katak",
+   "nama": "Kulit katak berbintil",
+   "bahan": "kulit_amfibi",
+   "kuat": 0.8,
+   "warna": [
+    "#aba367",
+    "#c3bd90",
+    "#8a8348"
+   ],
+   "file": "tekstur/kulit_katak.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "kulit_cicak",
+   "nama": "Kulit cicak berbutir halus",
+   "bahan": "sisik_reptil",
+   "kuat": 0.5,
+   "warna": [
+    "#c4b19e",
+    "#d9c9b6",
+    "#ac9883"
+   ],
+   "file": "tekstur/kulit_cicak.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "kulit_gajah",
+   "nama": "Kulit gajah berkerut",
+   "bahan": "kulit_tebal",
+   "kuat": 0.9,
+   "warna": [
+    "#9c9288",
+    "#746a60",
+    "#3d372f"
+   ],
+   "file": "tekstur/kulit_gajah.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "kulit_alien",
+   "nama": "Kulit alien bersisik mengilap",
+   "bahan": "kulit_monster",
+   "kuat": 0.8,
+   "warna": [
+    "#262a30",
+    "#545b58",
+    "#858f8a"
+   ],
+   "file": "tekstur/kulit_alien.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "kulit_pohon",
+   "nama": "Kulit pohon",
+   "bahan": "kulit_kayu",
+   "kuat": 1.0,
+   "warna": [
+    "#675845",
+    "#32281a",
+    "#a28d76"
+   ],
+   "file": "tekstur/kulit_pohon.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "serat_kayu",
+   "nama": "Serat kayu tua",
+   "bahan": "kayu",
+   "kuat": 0.8,
+   "warna": [
+    "#735c49",
+    "#3d2c1e",
+    "#ad9279"
+   ],
+   "file": "tekstur/serat_kayu.jpg",
+   "jenis": "bahan",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "logam_robot",
+   "nama": "Logam mesin tergores",
+   "bahan": "logam_cat",
+   "kuat": 0.5,
+   "warna": [
+    "#56444e",
+    "#271f21",
+    "#8c8893"
+   ],
+   "file": "tekstur/logam_robot.jpg",
+   "jenis": "bahan",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "kulit_naga",
+   "nama": "Sisik naga",
+   "bahan": "sisik_naga",
+   "kuat": 0.9,
+   "warna": [
+    "#515e3a",
+    "#252e18",
+    "#83916c"
+   ],
+   "file": "tekstur/kulit_naga.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "bulu_merak",
+   "nama": "Bulu ekor merak",
+   "bahan": "bulu_burung",
+   "kuat": 0.6,
+   "warna": [
+    "#4a563c",
+    "#2a2b1d",
+    "#778460"
+   ],
+   "file": "tekstur/bulu_merak.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "cangkang_bekicot",
+   "nama": "Cangkang bekicot",
+   "bahan": "cangkang",
+   "kuat": 0.8,
+   "warna": [
+    "#4e3222",
+    "#7f5d41",
+    "#ab8c72"
+   ],
+   "file": "tekstur/cangkang_bekicot.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "kulit_bekicot",
+   "nama": "Kulit lunak bekicot",
+   "bahan": "lunak",
+   "kuat": 0.7,
+   "warna": [
+    "#765e4c",
+    "#4a3628",
+    "#a88e77"
+   ],
+   "file": "tekstur/kulit_bekicot.jpg",
+   "jenis": "kulit_kostum",
+   "sumber": "lembar acuan 12 kotak, kotak 10"
+  },
+  {
+   "id": "kulit_manusia",
+   "nama": "Kulit manusia (leher dan bahu)",
+   "bahan": "kulit_manusia",
+   "kuat": 0.22,
+   "warna": [
+    "#dfbeac",
+    "#d9b5a1",
+    "#d0a28c"
+   ],
+   "file": "tekstur/kulit_manusia.jpg",
+   "jenis": "kulit_manusia",
+   "sasaran": "kulit",
+   "sumber": "lembar acuan 12 kotak, kotak 10",
+   "otomatis": true
+  },
+  {
+   "id": "kulit_leher_terang",
+   "nama": "Kulit manusia terang (leher)",
+   "bahan": "kulit_manusia",
+   "kuat": 0.22,
+   "warna": [
+    "#e0bba6",
+    "#e5c3b1",
+    "#d7ab91"
+   ],
+   "file": "tekstur/kulit_leher_terang.jpg",
+   "sumber": "lembar singa, kotak 9",
+   "jenis": "kulit_manusia",
+   "sasaran": "kulit",
+   "otomatis": true
+  },
+  {
+   "id": "kulit_dada_halus",
+   "nama": "Kulit manusia terang halus (dada)",
+   "bahan": "kulit_manusia",
+   "kuat": 0.22,
+   "warna": [
+    "#dfbba5",
+    "#e3c3b1",
+    "#d9ac94"
+   ],
+   "file": "tekstur/kulit_dada_halus.jpg",
+   "sumber": "lembar bekicot, kotak 9",
+   "jenis": "kulit_manusia",
+   "sasaran": "kulit",
+   "otomatis": true
+  },
+  {
+   "id": "kulit_leher_bergaris",
+   "nama": "Kulit manusia bergaris halus (leher)",
+   "bahan": "kulit_manusia",
+   "kuat": 0.22,
+   "warna": [
+    "#c99a80",
+    "#d5a992",
+    "#b7876d"
+   ],
+   "file": "tekstur/kulit_leher_bergaris.jpg",
+   "sumber": "lembar bunglon, kotak 9",
+   "jenis": "kulit_manusia",
+   "sasaran": "kulit",
+   "otomatis": false
+  },
+  {
+   "id": "kulit_langsat",
+   "nama": "Kulit manusia kuning langsat",
+   "bahan": "kulit_manusia",
+   "kuat": 0.22,
+   "warna": [
+    "#cfa48a",
+    "#c5967a",
+    "#d8b49f"
+   ],
+   "file": "tekstur/kulit_langsat.jpg",
+   "sumber": "lembar naga, kotak 9",
+   "jenis": "kulit_manusia",
+   "sasaran": "kulit",
+   "otomatis": false
+  },
+  {
+   "id": "kulit_sawo_matang",
+   "nama": "Kulit manusia sawo matang",
+   "bahan": "kulit_manusia",
+   "kuat": 0.22,
+   "warna": [
+    "#a47056",
+    "#83533c",
+    "#c08a6c"
+   ],
+   "file": "tekstur/kulit_sawo_matang.jpg",
+   "sumber": "lembar merak, kotak 9",
+   "jenis": "kulit_manusia",
+   "sasaran": "kulit",
+   "otomatis": false
+  },
+  {
+   "id": "kulit_cokelat",
+   "nama": "Kulit manusia cokelat berpori",
+   "bahan": "kulit_manusia",
+   "kuat": 0.22,
+   "warna": [
+    "#99654a",
+    "#835037",
+    "#ad7b5f"
+   ],
+   "file": "tekstur/kulit_cokelat.jpg",
+   "sumber": "lembar cicak, kotak 9",
+   "jenis": "kulit_manusia",
+   "sasaran": "kulit",
+   "otomatis": false
+  },
+  {
+   "id": "kulit_wanita_bahu",
+   "nama": "Kulit wanita (bahu)",
+   "bahan": "kulit_manusia",
+   "kuat": 0.22,
+   "warna": [
+    "#deb192",
+    "#e9c3a9",
+    "#d1a07d"
+   ],
+   "file": "tekstur/kulit_wanita_bahu.jpg",
+   "sumber": "lembar wanita, kotak 10",
+   "jenis": "kulit_manusia",
+   "sasaran": "kulit",
+   "otomatis": true
+  },
+  {
+   "id": "kulit_pria_tangan",
+   "nama": "Kulit pria berkerut halus",
+   "bahan": "kulit_manusia",
+   "kuat": 0.22,
+   "warna": [
+    "#d1a489",
+    "#c79679",
+    "#d9b29c"
+   ],
+   "file": "tekstur/kulit_pria_tangan.jpg",
+   "sumber": "lembar pria, kotak 9",
+   "jenis": "kulit_manusia",
+   "sasaran": "kulit",
+   "otomatis": false
+  },
+  {
+   "id": "kulit_pria_bahu",
+   "nama": "Kulit pria (bahu)",
+   "bahan": "kulit_manusia",
+   "kuat": 0.22,
+   "warna": [
+    "#e2c0aa",
+    "#d3a98e",
+    "#b18062"
+   ],
+   "file": "tekstur/kulit_pria_bahu.jpg",
+   "sumber": "lembar pria, kotak 10",
+   "jenis": "kulit_manusia",
+   "sasaran": "kulit",
+   "otomatis": true
+  },
+  {
+   "id": "kulit_alien_abu",
+   "nama": "Kulit alien abu-abu halus",
+   "bahan": "kulit_monster",
+   "kuat": 0.4,
+   "warna": [
+    "#a4abaf",
+    "#b8bec2",
+    "#909599"
+   ],
+   "file": "tekstur/kulit_alien_abu.jpg",
+   "sumber": "lembar alien abu-abu, kotak 9",
+   "jenis": "kulit_kostum"
+  },
+  {
+   "id": "hewan_kucing",
+   "nama": "Bulu kucing putih halus",
+   "bahan": "bulu_kucing",
+   "kuat": 0.5,
+   "warna": [
+    "#e5e4df",
+    "#d7d4cc",
+    "#c9c5bb"
+   ],
+   "file": "tekstur/hewan_kucing.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  },
+  {
+   "id": "hewan_landak",
+   "nama": "Duri landak",
+   "bahan": "bulu",
+   "kuat": 1.0,
+   "warna": [
+    "#2e251e",
+    "#6a5d51",
+    "#c6baa9"
+   ],
+   "file": "tekstur/hewan_landak.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  },
+  {
+   "id": "hewan_katak",
+   "nama": "Kulit katak berbintil",
+   "bahan": "kulit_amfibi",
+   "kuat": 0.8,
+   "warna": [
+    "#7c773c",
+    "#a49e69",
+    "#51481c"
+   ],
+   "file": "tekstur/hewan_katak.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  },
+  {
+   "id": "hewan_elang",
+   "nama": "Bulu sayap elang",
+   "bahan": "bulu_burung",
+   "kuat": 0.9,
+   "warna": [
+    "#5e4a3b",
+    "#322820",
+    "#93765f"
+   ],
+   "file": "tekstur/hewan_elang.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  },
+  {
+   "id": "hewan_kelelawar",
+   "nama": "Membran sayap kelelawar",
+   "bahan": "kulit_tebal",
+   "kuat": 0.6,
+   "warna": [
+    "#6e5a4f",
+    "#8a7368",
+    "#514039"
+   ],
+   "file": "tekstur/hewan_kelelawar.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  },
+  {
+   "id": "hewan_tarantula",
+   "nama": "Bulu tarantula",
+   "bahan": "kitin",
+   "kuat": 0.8,
+   "warna": [
+    "#2d2218",
+    "#523f30",
+    "#836650"
+   ],
+   "file": "tekstur/hewan_tarantula.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  },
+  {
+   "id": "hewan_ikanmas",
+   "nama": "Sisik ikan mas",
+   "bahan": "sisik_ikan",
+   "kuat": 0.9,
+   "warna": [
+    "#e28d27",
+    "#b67732",
+    "#efb458"
+   ],
+   "file": "tekstur/hewan_ikanmas.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  },
+  {
+   "id": "hewan_bunglon",
+   "nama": "Sisik bunglon butiran",
+   "bahan": "sisik_reptil",
+   "kuat": 0.8,
+   "warna": [
+    "#82945b",
+    "#bbbf83",
+    "#515d2d"
+   ],
+   "file": "tekstur/hewan_bunglon.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  },
+  {
+   "id": "hewan_kadal",
+   "nama": "Sisik kadal",
+   "bahan": "sisik_reptil",
+   "kuat": 0.9,
+   "warna": [
+    "#776c54",
+    "#493e2e",
+    "#a69e83"
+   ],
+   "file": "tekstur/hewan_kadal.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  },
+  {
+   "id": "hewan_gajah",
+   "nama": "Kulit gajah berkerut",
+   "bahan": "kulit_tebal",
+   "kuat": 1.0,
+   "warna": [
+    "#675b4f",
+    "#43392f",
+    "#938677"
+   ],
+   "file": "tekstur/hewan_gajah.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  },
+  {
+   "id": "hewan_pegasus",
+   "nama": "Bulu sayap putih",
+   "bahan": "bulu_burung",
+   "kuat": 0.6,
+   "warna": [
+    "#c5c2bb",
+    "#b3aea4",
+    "#9c9588"
+   ],
+   "file": "tekstur/hewan_pegasus.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  },
+  {
+   "id": "hewan_kelinci",
+   "nama": "Bulu kelinci",
+   "bahan": "bulu",
+   "kuat": 0.7,
+   "warna": [
+    "#887058",
+    "#6b533c",
+    "#a48d74"
+   ],
+   "file": "tekstur/hewan_kelinci.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  },
+  {
+   "id": "hewan_orangutan",
+   "nama": "Bulu panjang orangutan",
+   "bahan": "rambut",
+   "kuat": 0.9,
+   "warna": [
+    "#7c4831",
+    "#562b19",
+    "#a26b4f"
+   ],
+   "file": "tekstur/hewan_orangutan.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  },
+  {
+   "id": "hewan_monyet",
+   "nama": "Bulu monyet jingga",
+   "bahan": "bulu",
+   "kuat": 0.7,
+   "warna": [
+    "#9a4128",
+    "#7e301b",
+    "#b35739"
+   ],
+   "file": "tekstur/hewan_monyet.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  },
+  {
+   "id": "hewan_buaya",
+   "nama": "Sisik bertulang buaya",
+   "bahan": "sisik_reptil",
+   "kuat": 1.0,
+   "warna": [
+    "#706450",
+    "#3c3428",
+    "#9c917f"
+   ],
+   "file": "tekstur/hewan_buaya.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  },
+  {
+   "id": "hewan_beruang",
+   "nama": "Bulu tebal beruang",
+   "bahan": "bulu",
+   "kuat": 0.9,
+   "warna": [
+    "#6d5540",
+    "#3e2d1f",
+    "#9f8266"
+   ],
+   "file": "tekstur/hewan_beruang.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  },
+  {
+   "id": "hewan_hiu",
+   "nama": "Kulit hiu",
+   "bahan": "kulit_tebal",
+   "kuat": 0.6,
+   "warna": [
+    "#575f62",
+    "#72797c",
+    "#979c9f"
+   ],
+   "file": "tekstur/hewan_hiu.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  },
+  {
+   "id": "hewan_ular",
+   "nama": "Sisik ular sanca",
+   "bahan": "sisik_ular",
+   "kuat": 0.9,
+   "warna": [
+    "#3c322a",
+    "#6e5d4c",
+    "#a0907a"
+   ],
+   "file": "tekstur/hewan_ular.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  },
+  {
+   "id": "hewan_trenggiling",
+   "nama": "Sisik trenggiling besar",
+   "bahan": "sisik_reptil",
+   "kuat": 1.0,
+   "warna": [
+    "#7b614b",
+    "#4c392b",
+    "#af9b89"
+   ],
+   "file": "tekstur/hewan_trenggiling.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  },
+  {
+   "id": "hewan_merpati",
+   "nama": "Bulu merpati",
+   "bahan": "bulu_burung",
+   "kuat": 0.7,
+   "warna": [
+    "#7a7a7c",
+    "#929294",
+    "#585859"
+   ],
+   "file": "tekstur/hewan_merpati.jpg",
+   "jenis": "kulit_hewan",
+   "sumber": "lembar acuan hewan 12 kotak, kotak 10"
+  }
+ ]
+}

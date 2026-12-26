@@ -49,6 +49,11 @@ BAHAN = {
     "batu": B("Batu", "butiran dan retakan tak beraturan", "batu", 0.95, 0, 0.09, 1.0, 0.16),
     "beton": B("Beton / bata / plester", "butiran semen kasar", "batu", 0.9, 0, 0.025, 0.55, 0.07),
     "kertas": B("Kertas / karton", "serat halus rata, kusam", "butir", 0.93, 0, 0.012, 0.25, 0.03),
+    "bulu_kucing": B("Bulu kucing", "bulu pendek lembut berlapis, arah mengikuti badan, sering berbelang", "bulu", 0.92, 0, 0.009, 0.85, 0.12),
+    "sisik_ular": B("Sisik ular", "sisik kecil licin bertumpuk rapat, berpola memanjang", "sisik", 0.34, 0.08, 0.02, 0.75, 0.13),
+    "sisik_naga": B("Sisik naga", "keping sisik besar bertepi tegas, keras, sedikit berkilat logam", "lempeng", 0.42, 0.3, 0.055, 1.0, 0.14),
+    "denim": B("Denim / jins", "anyaman miring rapat, pudar di lipatan", "anyaman", 0.88, 0, 0.009, 0.7, 0.07),
+    "wol": B("Wol / rajut", "serat tebal berbulu halus, kusam", "bulu", 0.97, 0, 0.016, 0.6, 0.06),
     "kulit_samak": B("Kulit samak", "butir kulit dan kerut halus", "pori", 0.6, 0, 0.014, 0.6, 0.06),
 }
 
@@ -179,7 +184,7 @@ for kode, ciri, kaki, ekor in (("041", "tanduk atau telinga, ambing", "4 kaki be
                                ("049", "kantung, telinga", "kaki belakang besar", "ekor tebal penopang"),
                                ("052", "kumis, tanpa daun telinga", "4 sirip pendek", "sirip belakang"),
                                ("054", "moncong, mata kecil", "kaki depan lebar bercakar", "ekor pendek")):
-    bahan = "kulit_tebal" if kode == "052" else "bulu"
+    bahan = {"052": "kulit_tebal", "044": "bulu_kucing"}.get(kode, "bulu")
     e(f"OBJ-{kode}", bahan, "organik", 0.85, f"{ciri}; wajah hanya di depan kepala",
       f"belakang kepala tanpa wajah, punggung, pinggul, {ekor}", "punggung dan ubun-ubun",
       "telapak dan bantalan kaki, perut lebih terang", "profil badan, telinga, kaki",
@@ -193,7 +198,7 @@ e("OBJ-051", "kulit_tebal", "organik", 0.6, "sisi badan", "sisi satunya, sama", 
 e("OBJ-053", "bulu", "badan", 1.0, "wajah bermasker, cakar panjang", "punggung berbulu kusut, tanpa wajah", "kepala",
   "telapak bercakar", "lengan panjang", SENDI_ORANG)
 # ------------------------------------------------------------------ reptil dan amfibi
-e("OBJ-055", "sisik_reptil", "organik", 1.0, "sisi badan", "sisi satunya, corak sama", "punggung bercorak",
+e("OBJ-055", "sisik_ular", "organik", 1.0, "sisi badan", "sisi satunya, corak sama", "punggung bercorak",
   "sisik perut lebar terang", "penampang bulat", "rantai tulang punggung panjang, rahang", CERMIN)
 for kode, ciri in (("056", "kadal: sisik, cakar, ekor panjang"), ("057", "bunglon: jambul, mata menonjol, ekor gulung"),
                    ("058", "tokek: bantalan jari, bintik"), ("059", "buaya: sisik lempeng berduri, rahang panjang")):

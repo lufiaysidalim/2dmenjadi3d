@@ -90,3 +90,5 @@ roda dan roda gigi dicari dengan Hough circle. Semua titik bisa digeser.
 - Antarmuka diuji di Chromium pada ukuran PC, HP tegak, dan HP mendatar.
 - Belum diuji di GitHub Pages sungguhan, di perangkat HP fisik, dan dengan foto
   nyata untuk sebagian besar klasifikasi.
+- Cetakan manusia berlapis (`manusia.py`, lihat `RANCANGAN_MANUSIA.md`): 123/123 kasus uji mesin lulus, termasuk empat
+  variasi pakaian; diuji di browser pada ukuran PC dan HP.

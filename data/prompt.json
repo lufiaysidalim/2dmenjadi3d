@@ -1,0 +1,184 @@
+{
+ "daftar": [
+  {
+   "id": "trenggiling",
+   "nama": "Trenggiling",
+   "kostum": "kostum trenggiling",
+   "ciri": "tudung berbentuk kepala trenggiling bermoncong lancip, cakar pendek",
+   "bahan": "sisik besar bertumpuk cokelat, perut krem",
+   "tambahan": "ekor panjang tebal bersisik",
+   "tekstur": "sisik_trenggiling"
+  },
+  {
+   "id": "labalaba",
+   "nama": "Laba-laba",
+   "kostum": "kostum laba-laba",
+   "ciri": "tudung dengan delapan mata kecil, perut bulat besar di punggung",
+   "bahan": "cokelat tua berbulu halus, lempeng dada mengilap",
+   "tambahan": "empat kaki laba-laba di sisi badan",
+   "tekstur": "kitin_labalaba"
+  },
+  {
+   "id": "landak",
+   "nama": "Landak",
+   "kostum": "kostum landak",
+   "ciri": "tudung kepala landak dengan telinga kecil",
+   "bahan": "bulu cokelat abu, duri putih-hitam",
+   "tambahan": "duri lebat menutupi punggung",
+   "tekstur": "duri_landak"
+  },
+  {
+   "id": "hiu",
+   "nama": "Hiu",
+   "kostum": "kostum ikan hiu",
+   "ciri": "tudung kepala hiu dengan mulut bergigi mengelilingi wajah",
+   "bahan": "kulit halus abu kebiruan, perut putih",
+   "tambahan": "sirip punggung, sirip lengan, ekor hiu",
+   "tekstur": "kulit_hiu"
+  },
+  {
+   "id": "ikanmas",
+   "nama": "Ikan mas",
+   "kostum": "kostum ikan mas",
+   "ciri": "tudung kepala ikan bermata besar",
+   "bahan": "sisik jingga keemasan mengilap",
+   "tambahan": "sirip tembus cahaya dan ekor kipas",
+   "tekstur": "sisik_ikan_mas"
+  },
+  {
+   "id": "singa",
+   "nama": "Singa",
+   "kostum": "kostum singa",
+   "ciri": "tudung kepala singa dengan surai lebat",
+   "bahan": "bulu pendek cokelat keemasan, surai cokelat tua",
+   "tambahan": "ekor panjang berujung jumbai",
+   "tekstur": "bulu_singa"
+  },
+  {
+   "id": "bunglon",
+   "nama": "Bunglon",
+   "kostum": "kostum bunglon",
+   "ciri": "tudung kepala bunglon bermata menonjol, jambul kecil",
+   "bahan": "sisik butir hijau dengan bercak jingga dan biru",
+   "tambahan": "ekor panjang melingkar",
+   "tekstur": "sisik_bunglon"
+  },
+  {
+   "id": "zebra",
+   "nama": "Zebra",
+   "kostum": "kostum zebra",
+   "ciri": "tudung kepala zebra dengan surai tegak",
+   "bahan": "bulu pendek belang hitam putih",
+   "tambahan": "ekor berujung jumbai hitam",
+   "tekstur": "bulu_zebra"
+  },
+  {
+   "id": "merpati",
+   "nama": "Merpati",
+   "kostum": "kostum burung merpati",
+   "ciri": "tudung kepala merpati berparuh pendek",
+   "bahan": "bulu abu-abu, leher hijau ungu mengilap",
+   "tambahan": "dua sayap besar dan ekor bulu",
+   "tekstur": "bulu_merpati"
+  },
+  {
+   "id": "ular",
+   "nama": "Ular",
+   "kostum": "kostum ular",
+   "ciri": "tudung kepala ular",
+   "bahan": "sisik kuning zaitun bercorak belah ketupat hitam",
+   "tambahan": "ekor ular panjang",
+   "tekstur": "sisik_ular"
+  },
+  {
+   "id": "kucing",
+   "nama": "Kucing",
+   "kostum": "kostum kucing",
+   "ciri": "tudung kepala kucing dengan telinga runcing dan kumis",
+   "bahan": "bulu lebat cokelat bergaris, dada krem",
+   "tambahan": "ekor panjang bercincin",
+   "tekstur": "bulu_kucing"
+  },
+  {
+   "id": "katak",
+   "nama": "Katak",
+   "kostum": "kostum katak",
+   "ciri": "tudung kepala katak dengan dua mata bulat di atas",
+   "bahan": "kulit hijau berbintil, perut kuning pucat",
+   "tambahan": "jari tangan dan kaki berselaput",
+   "tekstur": "kulit_katak"
+  },
+  {
+   "id": "cicak",
+   "nama": "Cicak",
+   "kostum": "kostum cicak",
+   "ciri": "tudung kepala cicak bermata bulat",
+   "bahan": "kulit krem berbutir halus",
+   "tambahan": "ekor panjang meruncing",
+   "tekstur": "kulit_cicak"
+  },
+  {
+   "id": "gajah",
+   "nama": "Gajah",
+   "kostum": "kostum gajah",
+   "ciri": "tudung kepala gajah bertelinga lebar, belalai dan gading",
+   "bahan": "kulit tebal abu-abu berkerut",
+   "tambahan": "ekor kecil berujung jumbai",
+   "tekstur": "kulit_gajah"
+  },
+  {
+   "id": "alien",
+   "nama": "Alien",
+   "kostum": "baju zirah alien",
+   "ciri": "helm organik memanjang",
+   "bahan": "kulit bersisik gelap kebiruan berkilau ungu",
+   "tambahan": "duri punggung, jari berselaput",
+   "tekstur": "kulit_alien"
+  },
+  {
+   "id": "pohon",
+   "nama": "Makhluk pohon",
+   "kostum": "kostum manusia pohon",
+   "ciri": "mahkota ranting di kepala",
+   "bahan": "kulit kayu cokelat berlumut",
+   "tambahan": "ranting dan akar kecil",
+   "tekstur": "kulit_pohon"
+  },
+  {
+   "id": "robot",
+   "nama": "Robot",
+   "kostum": "zirah robot mekanik",
+   "ciri": "helm robot dengan antena",
+   "bahan": "logam biru dan merah tergores, sambungan abu-abu",
+   "tambahan": "pelindung bahu besar",
+   "tekstur": "logam_robot"
+  },
+  {
+   "id": "naga",
+   "nama": "Naga",
+   "kostum": "jaket kostum naga",
+   "ciri": "tudung kepala naga bergigi dan bertanduk",
+   "bahan": "bahan bersisik hijau dengan garis merah",
+   "tambahan": "sayap kecil, duri punggung, ekor panjang",
+   "tekstur": "kulit_naga"
+  },
+  {
+   "id": "merak",
+   "nama": "Merak",
+   "kostum": "kostum burung merak",
+   "ciri": "tudung berjambul dengan paruh kecil",
+   "bahan": "bulu biru hijau berkilau",
+   "tambahan": "sayap dan ekor panjang bermotif mata",
+   "tekstur": "bulu_merak"
+  },
+  {
+   "id": "bekicot",
+   "nama": "Bekicot",
+   "kostum": "kostum bekicot",
+   "ciri": "tudung dengan dua antena",
+   "bahan": "kulit lunak cokelat berbintil",
+   "tambahan": "cangkang spiral di punggung dan ekor pendek",
+   "tekstur": "cangkang_bekicot"
+  }
+ ]
+}

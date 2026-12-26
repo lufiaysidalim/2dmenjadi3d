@@ -1,0 +1,23 @@
+{
+  "keterangan": "Cara membentuk hewan dari lembar 12 kotak. 'keluarga' = bawaan per keluarga; 'jenis' = pengecualian per nomor klasifikasi. Acuan utama dipilih dengan memindai tiga pasang tampak; tambahkan 'dominan' (samping, depan, atas) hanya bila hasil pindai perlu dipaksa.",
+  "keluarga": {
+    "kaki4": {"cara": "kaki4", "pangkat": 2.2, "rangka": "kaki4"},
+    "primata": {"cara": "kaki4", "pangkat": 2.2, "rangka": "kaki4", "gerakan": ["Idle", "Walk", "Climb", "Sit", "Hang", "Reach"], "duduk": "rangka", "kepala_lebar": 1.0},
+    "katak": {"cara": "berkaki", "pangkat": 2.3, "rangka": "katak", "kaki_samping": true},
+    "kadal": {"cara": "berkaki", "pangkat": 2.3, "rangka": "kadal", "batas_kaki": 0.25, "kaki_samping": true},
+    "kura": {"cara": "rangka", "pangkat": 2.3, "rangka": "kura"},
+    "burung": {"cara": "terbang", "badan": 0.085, "rangka": "burung"},
+    "burung_darat": {"cara": "berkaki", "pangkat": 2.2, "rangka": "burung_darat", "atas_tegak": true},
+    "ikan": {"cara": "renang", "pangkat": 2.0, "rangka": "ikan"},
+    "paus": {"cara": "renang", "pangkat": 2.0, "rangka": "paus", "tinggi_sirip": 0.6},
+    "pari": {"cara": "rangka", "pangkat": 2.0, "rangka": "pari"},
+    "belut": {"cara": "rangka", "pangkat": 2.0, "rangka": "belut"},
+    "laba": {"cara": "laba", "rangka": "laba"}
+  },
+  "jenis": {
+    "OBJ-050": {"cara": "terbang", "badan": 0.075, "tebal_sayap": 0.006},
+    "OBJ-095": {"cara": "sayap_tegak", "badan": 0.12, "tebal_sayap": 0.012},
+    "OBJ-096": {},
+    "OBJ-097": {"kepala_lebar": 1.9, "telinga_lebar": true, "kepala_maks": 1.35, "dagu_mata": 1.6}
+  }
+}
