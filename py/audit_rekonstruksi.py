@@ -139,6 +139,76 @@ def audit_referensi_enam_tampilan(images: Dict[str, Any], min_resolution=96):
         "policy": "Preflight kualitas input; tidak menyimpulkan anatomi, kedalaman, atau kesesuaian bentuk 3D.",
     }
 
+
+def audit_konsistensi_enam_tampilan(images: Dict[str, Any], rasio_tinggi_maks=1.65,
+                                    ambang_iou_duplikat=0.985):
+    """Deteksi indikasi ketidakkonsistenan sederhana antar-enam siluet.
+
+    Ini pemeriksaan geometri kasar, bukan pengenal objek/anatomi. Tidak pernah
+    menyimpulkan bahwa dua gambar benar-benar mewakili sisi yang sama.
+    """
+    import cv2
+    if rasio_tinggi_maks <= 1.0 or ambang_iou_duplikat <= 0 or ambang_iou_duplikat > 1:
+        raise ValueError("Ambang audit tidak valid.")
+    reports = []
+    metrics = {}
+    for name in VIEWS:
+        image = (images or {}).get(name)
+        if image is None:
+            continue
+        mask = _mask(image).astype(np.uint8)
+        ys, xs = np.where(mask > 0)
+        if len(xs) == 0:
+            metrics[name] = {"valid": False}
+            continue
+        crop = mask[ys.min():ys.max()+1, xs.min():xs.max()+1]
+        metrics[name] = {
+            "valid": True, "width": int(crop.shape[1]), "height": int(crop.shape[0]),
+            "aspect": round(float(crop.shape[1] / max(1, crop.shape[0])), 4),
+            "area_ratio": round(float(crop.mean()), 4), "mask": crop,
+        }
+
+    # Pasangan tampak yang seharusnya menunjukkan tinggi objek yang serupa.
+    for a, b in (("depan", "belakang"), ("kiri", "kanan")):
+        ma, mb = metrics.get(a), metrics.get(b)
+        if not ma or not mb or not ma.get("valid") or not mb.get("valid"):
+            continue
+        ratio = max(ma["height"], mb["height"]) / max(1, min(ma["height"], mb["height"]))
+        if ratio > rasio_tinggi_maks:
+            reports.append({"type": "height_mismatch", "views": [a, b],
+                            "ratio": round(float(ratio), 3),
+                            "message": f"Perbedaan tinggi potongan {a} dan {b} cukup besar; periksa skala dan pemotongan."})
+
+    # Deteksi duplikasi siluet hampir identik setelah dinormalisasi; hanya peringatan.
+    valid = [(n, m["mask"]) for n, m in metrics.items() if m.get("valid")]
+    for i, (a, ma) in enumerate(valid):
+        for b, mb in valid[i+1:]:
+            # Rasio aspek berbeda dipertahankan dengan letterbox, tidak diregangkan.
+            canvas = np.zeros((128, 128), np.uint8)
+            def fit(mask):
+                h, w = mask.shape
+                scale = min(112 / max(w, 1), 112 / max(h, 1))
+                nw, nh = max(1, round(w * scale)), max(1, round(h * scale))
+                resized = cv2.resize(mask, (nw, nh), interpolation=cv2.INTER_NEAREST)
+                x, y = (128 - nw) // 2, (128 - nh) // 2
+                out = np.zeros((128, 128), np.uint8)
+                out[y:y+nh, x:x+nw] = resized
+                return out
+            aa, bb = fit(ma), fit(mb)
+            union = int(np.count_nonzero(aa | bb))
+            iou = float(np.count_nonzero(aa & bb) / union) if union else 0.0
+            if iou >= ambang_iou_duplikat:
+                reports.append({"type": "near_duplicate_silhouette", "views": [a, b],
+                                "iou": round(iou, 4),
+                                "message": f"Siluet {a} dan {b} sangat mirip; pastikan bukan gambar yang terunggah dua kali."})
+    return {
+        "status": "review" if reports else "no_obvious_conflict",
+        "warnings": reports,
+        "metrics": {n: {k: v for k, v in m.items() if k != "mask"} for n, m in metrics.items()},
+        "scope": "Heuristik siluet dan ukuran; tidak memahami semantik, anatomi, orientasi, atau identitas objek."
+    }
+
+
 def kebijakan_rekonstruksi(mode="astra", evidence=None):
     """Tetapkan sumber kebenaran sesuai mode; tidak membuat geometri sendiri."""
     mode = str(mode).lower()

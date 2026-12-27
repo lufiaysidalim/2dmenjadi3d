@@ -12,7 +12,7 @@ async function siapkanPython() {
   lapor("Memuat pustaka NumPy, SciPy, OpenCV...", 6);
   await py.loadPackage(["numpy", "scipy", "opencv-python"]);
   for (const nama of ["views.py", "pindai.py", "wajah.py", "kepala.py", "mesher.py", "export.py", "rangka.py", "templat.py", "pose.py", "gerak.py",
-                     "mekanik.py", "properti.py", "miring.py", "cetakan.py", "perkiraan.py", "lembar.py", "bulu.py", "kepala_mata.py", "anatomi.py", "optimasi_iteratif.py", "checkpoint.py", "cocokkan.py", "kepala_kucing.py", "hewan.py", "katak.py", "manusia.py", "audit_geometri.py", "satwa.py", "satwa_potong.py", "ekspor_pose.py", "reliabilitas.py", "audit_rekonstruksi.py", "rekonstruksi.py", "template_anatomi.py", "visual_hull.py", "alur.py", "jembatan.py"]) {
+                     "mekanik.py", "properti.py", "miring.py", "cetakan.py", "perkiraan.py", "lembar.py", "bulu.py", "kepala_mata.py", "anatomi.py", "optimasi_iteratif.py", "checkpoint.py", "cocokkan.py", "kepala_kucing.py", "hewan.py", "katak.py", "manusia.py", "audit_geometri.py", "validasi_panel.py", "registrasi_tampilan.py", "satwa.py", "satwa_potong.py", "ekspor_pose.py", "reliabilitas.py", "audit_rekonstruksi.py", "rekonstruksi.py", "template_anatomi.py", "visual_hull.py", "alur.py", "jembatan.py"]) {
     const r = await fetch(new URL(`../py/${nama}`, import.meta.url));
     if (!r.ok) throw new Error(`File py/${nama} tidak ditemukan.`);
     py.FS.writeFile(nama, await r.text());
@@ -115,9 +115,11 @@ const perintah = {
     ));
   },
   async audit_tepi_mask_visual_hull({ masks, margin_piksel = 1 }) {
+    const py = await siapkanPython();
     return keJs(py.audit_tepi_mask_visual_hull(JSON.stringify(masks), margin_piksel));
   },
   async audit_komponen_mask_visual_hull({ masks, minimum_komponen = 2 }) {
+    const py = await siapkanPython();
     return keJs(py.audit_komponen_mask_visual_hull(JSON.stringify(masks), minimum_komponen));
   },
   async audit_deformasi_pose({ vertices_awal, vertices_pose, faces = null }) {
@@ -149,9 +151,11 @@ const perintah = {
     return keJs(py.audit_irisan_mesh_antarbagian_pose(JSON.stringify(frames_bagian), toleransi, batas_pasangan));
   },
   async audit_alignment_mask_visual_hull({ masks, toleransi = 0.15 }) {
+    const py = await siapkanPython();
     return keJs(py.audit_alignment_mask_visual_hull(JSON.stringify(masks), toleransi));
   },
   async evaluasi_proyeksi_siluet_visual_hull({ occupied, masks }) {
+    const py = await siapkanPython();
     return keJs(py.evaluasi_proyeksi_siluet_visual_hull(
       JSON.stringify(occupied), JSON.stringify(masks)
     ));

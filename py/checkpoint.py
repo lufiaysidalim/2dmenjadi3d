@@ -107,11 +107,13 @@ def baca_checkpoint(data):
             raise ValueError(f"Array {key} melebihi batas jumlah elemen.")
         if np.issubdtype(arr.dtype, np.number) and arr.size and not np.isfinite(arr).all():
             raise ValueError(f"Array {key} mengandung nilai non-finite.")
-    if "uv" in arrays and (arrays["uv"].ndim != 2 or arrays["uv"].shape[1] != 2):
+    sudut_muka = arrays["muka"].shape[:2] + (2,)
+    uv_per_sudut = "uv" in arrays and arrays["uv"].shape == sudut_muka
+    if "uv" in arrays and not uv_per_sudut and (arrays["uv"].ndim != 2 or arrays["uv"].shape[1] != 2):
         raise ValueError("Bentuk koordinat UV tidak valid.")
     if "normal" in arrays and (arrays["normal"].ndim != 2 or arrays["normal"].shape[1] != 3):
         raise ValueError("Bentuk normal geometri tidak valid.")
-    if "uv" in arrays and len(arrays["uv"]) not in (len(arrays["v"]), len(arrays["muka"]) * arrays["muka"].shape[1]):
+    if "uv" in arrays and not uv_per_sudut and len(arrays["uv"]) not in (len(arrays["v"]), len(arrays["muka"]) * arrays["muka"].shape[1]):
         raise ValueError("Jumlah koordinat UV tidak konsisten dengan geometri.")
     if "normal" in arrays and len(arrays["normal"]) not in (len(arrays["v"]), len(arrays["muka"]) * arrays["muka"].shape[1]):
         raise ValueError("Jumlah normal tidak konsisten dengan geometri.")

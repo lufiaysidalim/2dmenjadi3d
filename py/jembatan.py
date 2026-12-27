@@ -9,6 +9,7 @@ import ekspor_pose
 import export
 import kepala_mata
 import lembar
+import validasi_panel
 import pindai
 import reliabilitas
 import audit_rekonstruksi
@@ -22,7 +23,7 @@ import templat
 
 
 def _larik(buf, *bentuk):
-    return np.frombuffer(bytes(buf.to_py()), np.uint8).reshape(*bentuk).copy()
+    return np.frombuffer(bytes(buf.to_py() if hasattr(buf, "to_py") else buf), np.uint8).reshape(*bentuk).copy()
 
 
 def latar(buf, w, h, isi_celah, metode):
@@ -47,6 +48,23 @@ def pisahkan(buf, w, h, satukan=False):
             for k, n in zip(kotak, views.tebak_label(kotak))]
 
 
+def _panel_rgba(gambar, nama="panel"):
+    """Normalisasi panel RGB/RGBA menjadi uint8 RGBA kontigu untuk Canvas ImageData."""
+    a = np.asarray(gambar, dtype=np.uint8)
+    if a.ndim != 3 or a.shape[2] not in (3, 4):
+        raise ValueError(
+            f"Panel '{nama}' harus berupa gambar RGB/RGBA; bentuk diterima {a.shape}."
+        )
+    if a.shape[2] == 3:
+        alpha = np.full(a.shape[:2] + (1,), 255, dtype=np.uint8)
+        a = np.concatenate((a, alpha), axis=2)
+    a = np.ascontiguousarray(a)
+    h, w = a.shape[:2]
+    if a.nbytes != w * h * 4:
+        raise ValueError(f"Ukuran RGBA panel '{nama}' tidak konsisten.")
+    return a
+
+
 def pisah_lembar(buf, w, h, paksa=False, isi="auto"):
     """Lembar acuan 12 kotak -> foto tiap tampak yang sudah tanpa latar. isi: auto / manusia / hewan.
     Lembar hewan menghasilkan enam tampak ditambah close-up bulu/sisik ("petak_bahan")."""
@@ -65,8 +83,19 @@ def pisah_lembar(buf, w, h, paksa=False, isi="auto"):
         hasil = lembar.tampilan(rgba, paksa)
     if not hasil or "depan" not in hasil:
         return None
-    return dict(hewan=hewan, bagian=[dict(nama=n, w=a.shape[1], h=a.shape[0], rgba=a.tobytes())
-                                     for n, a in hasil.items()])
+
+    # Kontrak JavaScript: setiap panel dikirim sebagai RGBA uint8.
+    bagian = []
+    for nama, gambar in hasil.items():
+        a = _panel_rgba(gambar, nama)
+        h_panel, w_panel = a.shape[:2]
+        bagian.append(dict(nama=nama, w=w_panel, h=h_panel, rgba=a.tobytes()))
+    audit = validasi_panel.audit(rgba, paksa)
+    # Kirim pratinjau ringkas seluruh 12 petak agar pengguna dapat memverifikasi
+    # isi aktual, bukan hanya mengandalkan label dan indikator teknis.
+    pratinjau_panel = validasi_panel.pratinjau(rgba, paksa)
+    return dict(hewan=hewan, bagian=bagian, audit_panel=audit,
+                pratinjau_panel=pratinjau_panel)
 
 
 def mata(buf, w, h):
@@ -107,6 +136,16 @@ def audit_referensi_enam_tampilan(daftar):
         nama, w, h = item["nama"], int(item["w"]), int(item["h"])
         gambar[nama] = _larik(item["rgba"], h, w, 4)
     return audit_rekonstruksi.audit_referensi_enam_tampilan(gambar)
+
+
+
+def audit_konsistensi_enam_tampilan(daftar):
+    """Peringatan kasar konsistensi ukuran dan siluet enam tampilan."""
+    gambar = {}
+    for item in (daftar.to_py() if hasattr(daftar, "to_py") else daftar):
+        nama, w, h = item["nama"], int(item["w"]), int(item["h"])
+        gambar[nama] = _larik(item["rgba"], h, w, 4)
+    return audit_rekonstruksi.audit_konsistensi_enam_tampilan(gambar)
 
 
 def peta(buf, w, h):

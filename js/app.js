@@ -43,8 +43,12 @@ const panggil = (cmd, args) => new Promise((ok, gagal) => {
 });
 
 // ---------- tampilan umum ----------
+let jamPesan = 0;
 function pesan(teks, info = false) {
   const p = $("#pesan");
+  clearTimeout(jamPesan);
+  // pesan info hilang sendiri agar tidak menutupi tombol di layar HP; pesan galat tetap tinggal
+  if (teks && info) jamPesan = setTimeout(() => { p.hidden = true; }, 8000);
   p.hidden = !teks;
   p.textContent = teks || "";
   p.classList.toggle("info", info);
@@ -278,7 +282,8 @@ async function terimaLembar(c) {
   lembar12Aktif = true;
   auditPanelAktif = auditPanel;
   pratinjauPanel12 = Array.isArray(hasil.pratinjau_panel) ? hasil.pratinjau_panel : [];
-  konfirmasiPanel12 = Object.fromEntries(auditPanel.map(x => [x.nama, false]));\n  abaikanPanel12 = Object.fromEntries(auditPanel.map(x => [x.nama, false]));
+  konfirmasiPanel12 = Object.fromEntries(auditPanel.map(x => [x.nama, false]));
+  abaikanPanel12 = Object.fromEntries(auditPanel.map(x => [x.nama, false]));
   const panelPerlu = auditPanel.filter(x => x.status === "perlu_diperiksa");
   const panelUtama = auditPanel.filter(x => x.kelompok === "utama").length;
   if (auditPanel.length) {
@@ -780,7 +785,7 @@ const mode3d = $("#mode3d");
 const mode3dInfo = $("#mode3dInfo");
 if (mode3d) mode3d.addEventListener("change", () => {
   mode3dInfo.textContent = mode3d.value === "astra"
-    ? "Astra v0.1 memakai preset geometri lebih ringan pada mesin anatomi existing. Detail tekstur, relief, dan iterasi dikurangi; mode ini masih tahap awal."
+    ? "Astra memakai polygon 10.000–16.000 dan ketelitian 768, tanpa bulu 3D, dengan relief dan putaran dikurangi. Prosesnya bisa jauh lebih lama daripada Detailed."
     : "Detailed mempertahankan pengaturan kualitas dan detail saat ini.";
 });
 form.addEventListener("input", e => { if (e.target.id !== "deskripsi") angka(); });
@@ -867,6 +872,7 @@ form.addEventListener("submit", async e => {
       if (utama().mataDepan?.length === 2) param.titik_wajah.mata_depan = utama().mataDepan;
     } else if (!diingatkanMata) {
       diingatkanMata = true;
+      aturMode("advanced");                       // kotak mata tersembunyi di Mode Simpel
       document.body.dataset.tab = "setelan";
       $("#kotakMata").scrollIntoView({ behavior: "smooth", block: "center" });
       return pesan("Ketuk dulu mata pada foto samping supaya wajahnya tidak ganda. Tekan lagi untuk melewati.");
@@ -1181,10 +1187,10 @@ $("#berkasProyek").onchange = async e => {
     let infoCheckpoint = null, modelDipulihkan = null;
     if (paket.jenisPaket === "proyek-lengkap" && paket.checkpointGeometri) {
       const bytes = base64KeBytes(paket.checkpointGeometri);
-      infoCheckpoint = await panggil("validasi_checkpoint_geometri", { data: bytes });
-      if (!infoCheckpoint?.valid) throw new Error("Cadangan geometri tidak lolos validasi.");
-      try { modelDipulihkan = await panggil("pulihkan_checkpoint_geometri", { data: bytes }); }
-      catch (e) { console.warn("Mesh checkpoint tidak dapat dipulihkan; foto proyek tetap dibuka.", e); }
+      try {
+        infoCheckpoint = await panggil("validasi_checkpoint_geometri", { data: bytes });
+        modelDipulihkan = await panggil("pulihkan_checkpoint_geometri", { data: bytes });
+      } catch (e) { console.warn("Cadangan geometri tidak dapat dipulihkan; foto proyek tetap dibuka.", e); }
     }
     const baru = [];
     for (const d of data.potongan) {

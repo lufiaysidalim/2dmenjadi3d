@@ -940,6 +940,9 @@ class Rangka:
             if np.any(np.abs(koordinat) > batas_geometri):
                 raise ValueError(f"Koordinat sendi {nama} terlalu besar untuk operasi geometri yang aman")
             posisi_kerja[nama] = koordinat.copy()
+        # titik bukan sendi (ubun-ubun, ujung jari/kaki, mata, dll) tetap dipakai oleh klip gerakan
+        for nama, nilai in P.items():
+            posisi_kerja.setdefault(nama, nilai)
 
         audit = audit_bobot_skinning(v, sendi_idx, sendi_bobot)
         if audit["status"] != "valid":

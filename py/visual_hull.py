@@ -5,6 +5,7 @@ Input wajib berupa enam mask biner yang sudah dipotong, diskalakan, dan
  kamera, segmentasi semantik, ataupun inferensi anatomi.
 """
 import numpy as np
+import registrasi_tampilan
 
 VIEWS = ("depan", "belakang", "kiri", "kanan", "atas", "bawah")
 
@@ -113,6 +114,97 @@ def ringkasan_kualitas_mesh(vertices, faces, toleransi_luas=1e-12):
         "nonmanifold_edges": int(sum(n > 2 for n in sisi.values())),
     }
 
+
+
+
+def audit_topologi_mesh(vertices, faces):
+    """Audit topologi permukaan segitiga tanpa mengubah geometri.
+
+    Memeriksa edge incidence, konsistensi winding lokal, komponen terhubung,
+    karakteristik Euler, dan volume bertanda. Bukan perbaikan otomatis.
+    """
+    v = np.asarray(vertices, dtype=np.float64)
+    f = np.asarray(faces, dtype=np.int64)
+    if v.ndim != 2 or v.shape[1] != 3 or not np.isfinite(v).all():
+        raise ValueError("vertices harus berupa array Nx3 finite.")
+    if f.ndim != 2 or f.shape[1] != 3:
+        raise ValueError("faces harus berupa array segitiga Mx3.")
+    if f.size and (f.min() < 0 or f.max() >= len(v)):
+        raise ValueError("faces memiliki indeks di luar rentang vertices.")
+    edge_uses = {}
+    adjacency = [set() for _ in range(len(v))]
+    for tri in f:
+        a, b, c = map(int, tri)
+        if len({a, b, c}) != 3:
+            continue
+        for u, w in ((a, b), (b, c), (c, a)):
+            key = (min(u, w), max(u, w))
+            direction = 1 if (u, w) == key else -1
+            edge_uses.setdefault(key, []).append(direction)
+            adjacency[u].add(w)
+            adjacency[w].add(u)
+    boundary = sum(len(uses) == 1 for uses in edge_uses.values())
+    nonmanifold = sum(len(uses) > 2 for uses in edge_uses.values())
+    winding_conflicts = sum(
+        len(uses) == 2 and uses[0] == uses[1]
+        for uses in edge_uses.values()
+    )
+    seen, components = set(), []
+    for start in range(len(v)):
+        if start in seen or not adjacency[start]:
+            continue
+        stack, component = [start], []
+        seen.add(start)
+        while stack:
+            node = stack.pop()
+            component.append(node)
+            for nxt in adjacency[node]:
+                if nxt not in seen:
+                    seen.add(nxt)
+                    stack.append(nxt)
+        components.append(component)
+    used_vertices = len(seen)
+    euler = used_vertices - len(edge_uses) + len(f)
+    signed_volume = 0.0
+    if len(f):
+        tri = v[f]
+        signed_volume = float(np.einsum(
+            "ij,ij->i", tri[:, 0],
+            np.cross(tri[:, 1], tri[:, 2])
+        ).sum() / 6.0)
+    quality = ringkasan_kualitas_mesh(v, f)
+    closed_manifold = bool(
+        len(f) > 0 and boundary == 0 and nonmanifold == 0
+        and quality["degenerate_faces"] == 0
+    )
+    issues = []
+    if boundary:
+        issues.append("permukaan memiliki boundary edges")
+    if nonmanifold:
+        issues.append("terdapat non-manifold edges")
+    if winding_conflicts:
+        issues.append("orientasi muka tidak konsisten pada edge bersama")
+    if len(components) > 1:
+        issues.append("mesh terdiri dari beberapa komponen terhubung")
+    if quality["degenerate_faces"]:
+        issues.append("terdapat muka degenerat")
+    return {
+        "vertex_count": int(len(v)), "used_vertex_count": int(used_vertices),
+        "face_count": int(len(f)), "edge_count": int(len(edge_uses)),
+        "boundary_edges": int(boundary),
+        "nonmanifold_edges": int(nonmanifold),
+        "winding_conflicts": int(winding_conflicts),
+        "connected_component_count": int(len(components)),
+        "connected_component_vertex_counts": sorted(
+            [len(c) for c in components], reverse=True
+        ),
+        "euler_characteristic": int(euler),
+        "signed_volume": signed_volume,
+        "closed_manifold_candidate": closed_manifold,
+        "issues": issues,
+        "automatic_repair": False,
+        "note": "Audit topologi; bukan bukti geometri/anatomi benar.",
+    }
 
 def haluskan_mesh_tervalidasi(vertices, faces, iterasi=5, lam=0.33, mu=-0.34,
                                kunci_batas=True, batas_pergeseran=0.25):
@@ -245,21 +337,68 @@ def evaluasi_proyeksi_siluet(occupied, masks):
         inter = int(np.count_nonzero(pred & ref))
         pn, rn = int(pred.sum()), int(ref.sum())
         union = pn + rn - inter
+        fp = pn - inter
+        fn = rn - inter
+        dice_den = pn + rn
+        precision = inter / pn if pn else (1.0 if rn == 0 else 0.0)
+        recall = inter / rn if rn else (1.0 if pn == 0 else 0.0)
+        # Peta lokasi mismatch 2D membantu pengguna menemukan area yang perlu
+        # diperiksa. Ini tetap peta proyeksi, bukan koordinat anatomi/voxel unik.
+        def region(mask):
+            yy, xx = np.where(mask)
+            if not len(xx):
+                return None
+            return {
+                "x_min": round(float(xx.min() / max(1, mask.shape[1] - 1)), 6),
+                "x_max": round(float(xx.max() / max(1, mask.shape[1] - 1)), 6),
+                "y_min": round(float(yy.min() / max(1, mask.shape[0] - 1)), 6),
+                "y_max": round(float(yy.max() / max(1, mask.shape[0] - 1)), 6),
+                "pixel_bounds": [int(xx.min()), int(yy.min()), int(xx.max()), int(yy.max())],
+            }
+        def grid_counts(mask, bins=4):
+            # Divide the projected image into a stable 4x4 diagnostic grid.
+            h, w = mask.shape
+            rows = np.array_split(np.arange(h), bins)
+            cols = np.array_split(np.arange(w), bins)
+            return [[int(mask[np.ix_(r, c)].sum()) for c in cols] for r in rows]
+        fp_mask = pred & ~ref
+        fn_mask = ref & ~pred
         per_view[view] = {
+            "error_regions": {
+                "false_positive": region(fp_mask),
+                "false_negative": region(fn_mask),
+                "grid_bins": 4,
+                "false_positive_grid": grid_counts(fp_mask),
+                "false_negative_grid": grid_counts(fn_mask),
+                "coordinate_note": "Koordinat ternormalisasi pada bidang proyeksi; bukan lokasi voxel unik atau petunjuk deformasi mesh.",
+            },
             "iou": round(inter / union if union else 1.0, 6),
-            "precision": round(inter / pn if pn else 0.0, 6),
-            "recall": round(inter / rn if rn else 0.0, 6),
+            "dice": round((2 * inter) / dice_den if dice_den else 1.0, 6),
+            "precision": round(precision, 6),
+            "recall": round(recall, 6),
+            "false_positive_pixels": int(fp),
+            "false_negative_pixels": int(fn),
             "intersection_pixels": inter, "projected_pixels": pn,
             "reference_pixels": rn,
-            "mismatch_pixels": int(np.count_nonzero(pred ^ ref)),
+            "mismatch_pixels": int(fp + fn),
         }
     scores = [per_view[k]["iou"] for k in VIEWS]
+    dice_scores = [per_view[k]["dice"] for k in VIEWS]
+    precision_scores = [per_view[k]["precision"] for k in VIEWS]
+    recall_scores = [per_view[k]["recall"] for k in VIEWS]
+    worst = min(VIEWS, key=lambda k: per_view[k]["iou"])
     return {
         "method": "six_view_orthographic_silhouette_reprojection",
         "per_view": per_view, "mean_iou": round(float(np.mean(scores)), 6),
         "minimum_iou": round(float(min(scores)), 6),
+        "mean_dice": round(float(np.mean(dice_scores)), 6),
+        "mean_precision": round(float(np.mean(precision_scores)), 6),
+        "mean_recall": round(float(np.mean(recall_scores)), 6),
+        "total_false_positive_pixels": int(sum(per_view[k]["false_positive_pixels"] for k in VIEWS)),
+        "total_false_negative_pixels": int(sum(per_view[k]["false_negative_pixels"] for k in VIEWS)),
+        "worst_view": worst,
         "views_evaluated": list(VIEWS),
-        "interpretation": "Metrik siluet pada resolusi grid; bukan bukti ketepatan anatomi.",
+        "interpretation": "Metrik siluet pada resolusi grid; bukan bukti ketepatan anatomi atau detail permukaan.",
     }
 
 
@@ -409,13 +548,28 @@ def audit_komponen_mask_enam_tampilan(masks, minimum_komponen=2):
     }
 
 
-def bangun_visual_hull(masks, resolusi=32, batas_voxel=1_000_000, penghalusan=0):
+def bangun_visual_hull(masks, resolusi=32, batas_voxel=1_000_000, penghalusan=0,
+                       mode_registrasi="peringatan",
+                       mode_reproyeksi="peringatan",
+                       ambang_iou_reproyeksi=0.80):
     """Bangun mesh voxel dari irisan enam siluet ortografis.
 
     Sumbu: X kiri-kanan, Y depan-belakang, Z bawah-atas. Setiap proyeksi
     dianggap sudah terdaftar pada bingkai objek ternormalisasi [0,1]^2.
     Output mesh segitiga berpermukaan voxel (belum smooth/remesh).
+    mode_registrasi='peringatan' mempertahankan perilaku default dan melampirkan
+    audit; 'ketat' menolak input dengan peringatan registrasi; 'abaikan' tetap
+    menjalankan builder tanpa memakai peringatan untuk memblokir proses.
     """
+    if mode_registrasi not in ("peringatan", "ketat", "abaikan"):
+        raise ValueError("mode_registrasi harus 'peringatan', 'ketat', atau 'abaikan'.")
+    if mode_reproyeksi not in ("peringatan", "ketat", "abaikan"):
+        raise ValueError("mode_reproyeksi harus 'peringatan', 'ketat', atau 'abaikan'.")
+    if isinstance(ambang_iou_reproyeksi, (bool, np.bool_)) or not np.isscalar(ambang_iou_reproyeksi):
+        raise ValueError("ambang_iou_reproyeksi harus berupa angka antara 0 dan 1.")
+    ambang_iou_reproyeksi = float(ambang_iou_reproyeksi)
+    if not np.isfinite(ambang_iou_reproyeksi) or not 0 <= ambang_iou_reproyeksi <= 1:
+        raise ValueError("ambang_iou_reproyeksi harus antara 0 dan 1.")
     if not isinstance(masks, dict):
         raise ValueError("masks harus berupa dictionary enam tampilan.")
     missing = [v for v in VIEWS if v not in masks]
@@ -429,6 +583,12 @@ def bangun_visual_hull(masks, resolusi=32, batas_voxel=1_000_000, penghalusan=0)
         raise ValueError("grid melebihi batas voxel yang diizinkan.")
     mm = {k: _mask01(masks[k], k) for k in VIEWS}
     alignment_audit = audit_konsistensi_mask_enam_tampilan(masks)
+    registration_report = registrasi_tampilan.audit_registrasi_enam_tampilan(masks)
+    if mode_registrasi == "ketat" and registration_report["peringatan"]:
+        raise ValueError(
+            "Registrasi enam tampilan gagal preflight ketat: "
+            + "; ".join(registration_report["peringatan"])
+        )
     edge_audit = audit_mask_tepi_enam_tampilan(masks)
     component_audit = audit_komponen_mask_enam_tampilan(masks)
 
@@ -445,6 +605,17 @@ def bangun_visual_hull(masks, resolusi=32, batas_voxel=1_000_000, penghalusan=0)
     count = int(occupied.sum())
     if count == 0:
         raise ValueError("Irisan enam siluet kosong; periksa alignment dan arah foto.")
+    reprojection_report = evaluasi_proyeksi_siluet(occupied, masks)
+    reprojection_warning = (
+        reprojection_report["minimum_iou"] < ambang_iou_reproyeksi
+    )
+    if mode_reproyeksi == "ketat" and reprojection_warning:
+        raise ValueError(
+            "Validasi reproyeksi gagal: IoU minimum "
+            f"{reprojection_report['minimum_iou']:.4f} di bawah ambang "
+            f"{ambang_iou_reproyeksi:.4f} (tampilan terburuk: "
+            f"{reprojection_report['worst_view']})."
+        )
 
     # Bangun permukaan voxel. Setiap sisi batas menjadi quad, lalu ditriangulasi.
     vertices, faces, lookup = [], [], {}
@@ -491,6 +662,7 @@ def bangun_visual_hull(masks, resolusi=32, batas_voxel=1_000_000, penghalusan=0)
 
     normal_report = hitung_normal_vertex(vertices, faces)
     face_normal_report = hitung_normal_muka(vertices, faces)
+    topology_report = audit_topologi_mesh(vertices, faces)
     return {
         "vertices": vertices,
         "faces": faces,
@@ -499,13 +671,22 @@ def bangun_visual_hull(masks, resolusi=32, batas_voxel=1_000_000, penghalusan=0)
         "face_normals": face_normal_report["face_normals"],
         "face_normal_report": {k: v for k, v in face_normal_report.items() if k != "face_normals" and k != "face_areas"},
         "face_areas": face_normal_report["face_areas"],
+        "topology_validation": topology_report,
         "voxel_count": count,
         "resolution": n,
         "vertex_count": len(vertices),
         "face_count": len(faces),
         "occupancy_ratio": round(count / float(n ** 3), 8),
-        "silhouette_validation": evaluasi_proyeksi_siluet(occupied, masks),
+        "silhouette_validation": reprojection_report,
+        "reprojection_mode": mode_reproyeksi,
+        "reprojection_threshold": ambang_iou_reproyeksi,
+        "reprojection_gate": {
+            "status": "review_required" if reprojection_warning else "passed",
+            "strict_blocking_enabled": mode_reproyeksi == "ketat",
+        },
         "alignment_audit": alignment_audit,
+        "registration_report": registration_report,
+        "registration_mode": mode_registrasi,
         "edge_audit": edge_audit,
         "component_audit": component_audit,
         "method": "six_view_orthographic_visual_hull_voxel",
@@ -522,3 +703,149 @@ def bangun_visual_hull(masks, resolusi=32, batas_voxel=1_000_000, penghalusan=0)
             "tidak melakukan kalibrasi kamera, segmentasi, tekstur, atau rigging",
         ],
     }
+
+
+def evaluasi_konvergensi_resolusi(masks, resolusi_list=(16, 24, 32, 48),
+                                  toleransi_iou=0.02,
+                                  toleransi_volume=0.05,
+                                  batas_voxel=1_000_000):
+    """Bandingkan stabilitas visual hull pada beberapa resolusi voxel.
+
+    Uji ini mengukur stabilitas metrik siluet dan okupansi, bukan bukti
+    konvergensi geometri kontinu atau kebenaran anatomi. Tidak mengganti mesh.
+    """
+    if not isinstance(resolusi_list, (list, tuple)) or len(resolusi_list) < 2:
+        raise ValueError("resolusi_list harus berisi minimal dua resolusi.")
+    resolutions = []
+    for value in resolusi_list:
+        if isinstance(value, (bool, np.bool_)) or not np.isscalar(value):
+            raise ValueError("Setiap resolusi harus berupa bilangan bulat.")
+        number = int(value)
+        if number != value or number < 8 or number > 128:
+            raise ValueError("Resolusi harus bilangan bulat antara 8 dan 128.")
+        if number ** 3 > int(batas_voxel):
+            raise ValueError(f"Resolusi {number} melampaui batas_voxel.")
+        if number in resolutions:
+            raise ValueError("Resolusi tidak boleh duplikat.")
+        resolutions.append(number)
+    resolutions.sort()
+    iou_tol, volume_tol = float(toleransi_iou), float(toleransi_volume)
+    if not np.isfinite(iou_tol) or not 0 <= iou_tol <= 1:
+        raise ValueError("toleransi_iou harus antara 0 dan 1.")
+    if not np.isfinite(volume_tol) or not 0 <= volume_tol <= 1:
+        raise ValueError("toleransi_volume harus antara 0 dan 1.")
+
+    runs = []
+    for n in resolutions:
+        result = bangun_visual_hull(
+            masks, resolusi=n, batas_voxel=batas_voxel,
+            mode_registrasi="peringatan", mode_reproyeksi="peringatan")
+        quality = ringkasan_kualitas_mesh(result["vertices"], result["faces"])
+        runs.append({
+            "resolution": n, "voxel_count": result["voxel_count"],
+            "occupancy_ratio": result["occupancy_ratio"],
+            "mean_iou": result["silhouette_validation"]["mean_iou"],
+            "minimum_iou": result["silhouette_validation"]["minimum_iou"],
+            "mean_dice": result["silhouette_validation"]["mean_dice"],
+            "vertex_count": result["vertex_count"],
+            "face_count": result["face_count"], "mesh_quality": quality})
+
+    comparisons = []
+    for previous, current in zip(runs[:-1], runs[1:]):
+        di = abs(current["mean_iou"] - previous["mean_iou"])
+        dv = abs(current["occupancy_ratio"] - previous["occupancy_ratio"])
+        comparisons.append({
+            "from_resolution": previous["resolution"],
+            "to_resolution": current["resolution"],
+            "absolute_mean_iou_change": round(float(di), 8),
+            "absolute_occupancy_ratio_change": round(float(dv), 8),
+            "iou_stable": bool(di <= iou_tol),
+            "volume_stable": bool(dv <= volume_tol),
+            "mesh_topology_nonmanifold_edges": quality["nonmanifold_edges"] if current is runs[-1] else current["mesh_quality"]["nonmanifold_edges"],
+            "mesh_degenerate_faces": current["mesh_quality"]["degenerate_faces"]})
+    final = comparisons[-1]
+    stable = bool(final["iou_stable"] and final["volume_stable"])
+    return {
+        "method": "multi_resolution_visual_hull_stability_check",
+        "status": "stable_within_configured_tolerances" if stable else "resolution_sensitive",
+        "resolutions": runs, "pairwise_comparisons": comparisons,
+        "tolerances": {"absolute_mean_iou_change": iou_tol,
+                       "absolute_occupancy_ratio_change": volume_tol},
+        "final_pair_stable": stable, "automatic_resolution_selection": False,
+        "automatic_mesh_replacement": False,
+        "interpretation": "Stabilitas metrik siluet dan okupansi pada dua resolusi tertinggi; bukan bukti bentuk 3D kontinu, detail permukaan, atau anatomi benar."}
+
+
+def bandingkan_mesh_referensi(vertices_hasil, vertices_referensi,
+                              maksimum_titik=3000):
+    """Bandingkan dua mesh sebagai point-cloud vertex yang sudah sejajar.
+
+    Menghitung jarak nearest-neighbour simetris pada vertex, bukan jarak
+    permukaan-ke-permukaan. Untuk mesh besar, titik disubsampling deterministik.
+    Kedua mesh harus sudah berada pada sistem koordinat, skala, dan orientasi
+    yang sama; fungsi tidak melakukan registrasi atau ICP otomatis.
+    """
+    def validasi(data, nama):
+        arr = np.asarray(data, dtype=np.float64)
+        if arr.ndim != 2 or arr.shape[1] != 3 or len(arr) < 1:
+            raise ValueError(f"{nama} harus berupa array Nx3 dengan minimal satu titik.")
+        if not np.isfinite(arr).all():
+            raise ValueError(f"{nama} mengandung nilai non-finite.")
+        return arr
+
+    hasil = validasi(vertices_hasil, "vertices_hasil")
+    referensi = validasi(vertices_referensi, "vertices_referensi")
+    if isinstance(maksimum_titik, (bool, np.bool_)) or not isinstance(
+        maksimum_titik, (int, np.integer)
+    ) or maksimum_titik < 2 or maksimum_titik > 10000:
+        raise ValueError("maksimum_titik harus integer antara 2 dan 10000.")
+
+    def sampel(arr):
+        if len(arr) <= maksimum_titik:
+            return arr
+        idx = np.linspace(0, len(arr) - 1, maksimum_titik, dtype=np.int64)
+        return arr[idx]
+
+    a, b = sampel(hasil), sampel(referensi)
+
+    def nearest_distances(source, target, chunk=128):
+        nearest = np.empty(len(source), dtype=np.float64)
+        for start in range(0, len(source), chunk):
+            part = source[start:start + chunk]
+            delta = part[:, None, :] - target[None, :, :]
+            squared = np.einsum("ijk,ijk->ij", delta, delta)
+            nearest[start:start + len(part)] = np.sqrt(np.min(squared, axis=1))
+        return nearest
+
+    d_ab = nearest_distances(a, b)
+    d_ba = nearest_distances(b, a)
+    bbox_diag = float(np.linalg.norm(np.ptp(referensi, axis=0)))
+    scale = bbox_diag if bbox_diag > 1e-15 else 1.0
+    chamfer = float((d_ab.mean() + d_ba.mean()) / 2.0)
+    hausdorff = float(max(d_ab.max(), d_ba.max()))
+    p95 = float(max(np.percentile(d_ab, 95), np.percentile(d_ba, 95)))
+    return {
+        "method": "symmetric_nearest_vertex_point_cloud",
+        "coordinate_assumption": "kedua mesh sudah sejajar pada koordinat, skala, dan orientasi yang sama",
+        "original_vertex_counts": {
+            "result": int(len(hasil)), "reference": int(len(referensi))
+        },
+        "sampled_vertex_counts": {"result": int(len(a)), "reference": int(len(b))},
+        "subsampling_applied": bool(len(a) != len(hasil) or len(b) != len(referensi)),
+        "reference_bbox_diagonal": bbox_diag,
+        "symmetric_chamfer_mean": chamfer,
+        "symmetric_chamfer_normalized": float(chamfer / scale),
+        "hausdorff_vertex_approx": hausdorff,
+        "hausdorff_vertex_approx_normalized": float(hausdorff / scale),
+        "symmetric_p95_vertex_distance": p95,
+        "symmetric_p95_vertex_distance_normalized": float(p95 / scale),
+        "directional_mean_result_to_reference": float(d_ab.mean()),
+        "directional_mean_reference_to_result": float(d_ba.mean()),
+        "limitations": [
+            "Mengukur jarak antar-vertex, bukan jarak eksak antar-permukaan segitiga.",
+            "Hausdorff dihitung pada sampel vertex dan dapat melewatkan ekstrem lokal.",
+            "Tidak melakukan registrasi, penskalaan, atau penyelarasan otomatis.",
+            "Bukan ukuran kebenaran anatomi dan sensitif terhadap kepadatan vertex."
+        ],
+    }
+

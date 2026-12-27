@@ -289,7 +289,7 @@ def _bintang(o):
     r = []
     for i in range(n):
         a = 2 * np.pi * i / n
-        x, y = 0.5 + 0.48 * np.sin(a), 0.52 - 0.5 * np.cos(a)
+        x, y = 0.5 + 0.48 * np.sin(a), min(1.0, 0.52 - 0.5 * np.cos(a))  # tetap di dalam bingkai
         r.append(rantai(f"lengan{i}", "tentakel", _lurus((0.5 + 0.1 * np.sin(a), 0.52 - 0.1 * np.cos(a)), (x, y), 3),
                         urut=i))
     return r
