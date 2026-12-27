@@ -1,3 +1,10 @@
+## 0.3.26 — JavaScript startup hotfix
+- Fixed a literal `\\n` sequence accidentally inserted between two JavaScript statements in `js/app.js`; this caused a fatal module parse error and prevented all application event handlers from being registered.
+- Added a regression test that checks the affected source fragment and validates the expected upload/Advanced control wiring remains present.
+- Updated visible application and sample-viewer version labels to 0.3.26.
+- This is a runtime hotfix, not the planned UV/material quality-control milestone.
+- GitHub Pages remains a static host: image upload and UI navigation should work after deployment, while Python reconstruction still depends on the browser worker, CDN availability, and browser resource limits.
+
 ## 0.3.21
 - Added `py/detail_pipeline.py` to connect generic detail-family instance validation with adaptive LOD planning.
 - Each instance is validated against its registered family schema before LOD allocation; unknown families, invalid parameters, missing fields, and duplicate IDs are rejected.
@@ -70,3 +77,29 @@
 - Added a standalone GitHub Pages sample viewer at `contoh/` for the bundled `KND-001.glb` asset, including orbit controls, animation selection, wireframe toggle, and basic asset counts.
 - Added explicit deployment/testing notes distinguishing static web preview from Python/Blender reconstruction modules.
 - No claim of automatic reconstruction or renderer-integrated adaptive LOD; those remain separate development tasks.
+
+## 0.3.23
+- Added `py/audit_glb.py`, a dependency-free structural auditor for GLB 2.0 containers.
+- Validates GLB header/chunk lengths, JSON parsing, buffer and bufferView bounds, accessor references, mesh attributes/materials, node/mesh/skin links, skin joints, animation sampler/node references, and texture/image links.
+- Reports structural counts, file and BIN sizes, and an estimated triangle count from indexed/non-indexed triangle primitives.
+- Audited bundled `discover/KND-001.glb`: structurally valid, 6,164 estimated triangles, 1 mesh, 1 primitive, 1 material, 2 textures/images, 1 skin, and 4 animations; no structural errors or warnings.
+- Added seven unit tests for valid assets and malformed header, mesh reference, bufferView bounds, skin joint, invalid container, and input type.
+- Scope: structural validation only. It does not assess visual quality, anatomy, UV correctness, deformation quality, animation quality, or game-engine compatibility.
+
+
+## 0.3.24
+- Menambahkan `py/audit_mesh.py` untuk memeriksa geometri mesh aktual dari accessor GLB, bukan hanya struktur kontainer.
+- Menghitung vertex, segitiga, edge unik, boundary edge, non-manifold edge, dan segitiga degenerat (indeks berulang atau luas mendekati nol).
+- Memeriksa keberadaan NORMAL dan TEXCOORD_0, rentang UV, serta jumlah bobot `WEIGHTS_0` per vertex terhadap toleransi jumlah 1,0 ± 0,02.
+- Mengelompokkan vertex dengan posisi identik saat menghitung edge untuk mengurangi false-positive boundary pada seam UV.
+- Mengintegrasikan ringkasan audit mesh ke laporan `audit_glb.py`; hasil KND-001: 3.820 vertex, 6.164 segitiga, 0 boundary edge, 0 non-manifold edge, 0 segitiga degenerat, UV dan normal tersedia, seluruh jumlah bobot skin berada pada 1,0.
+- Menambahkan enam pengujian geometri: tetrahedron tertutup, triangle terbuka, segitiga degenerat, edge non-manifold, UV/bobot skin, dan UV hilang.
+- Batasan: audit tidak memperbaiki mesh, tidak menilai bentuk anatomi/visual, tidak mengevaluasi kualitas normal secara numerik, dan belum menangani accessor sparse atau primitive selain TRIANGLES secara penuh.
+
+
+## 0.3.25
+- Memperluas `py/audit_mesh.py` dengan pemeriksaan konsistensi winding face pada edge manifold (dua face yang berbagi edge harus memiliki arah edge berlawanan).
+- Menghitung posisi vertex non-finite serta NORMAL yang nol/non-finite dan NORMAL yang panjang vektornya menyimpang lebih dari 0,02 dari satu.
+- Menambahkan metrik agregat baru ke laporan `audit_glb.py` tanpa mengubah mesh sumber.
+- Menambahkan tiga pengujian untuk winding tidak konsisten, posisi NaN, dan kualitas panjang normal.
+- Batasan: pemeriksaan winding bukan deteksi self-intersection; orientasi global shell dan kualitas shading visual masih perlu pemeriksaan lanjutan. Audit tetap diagnostik, bukan perbaikan otomatis.

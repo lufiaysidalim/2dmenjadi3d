@@ -95,3 +95,26 @@ identitas keluarga, alokasi LOD, serta laporan anggaran.
 **Batas implementasi:** keluaran masih berupa rencana; tidak ada mesh yang dibuat. Integrasi
 renderer, proyeksi kamera aktual, material, pengukuran frame time, dan uji pada perangkat
 fisik masih menjadi pekerjaan berikutnya.
+
+## GLB 2.0 structural audit (v0.3.23)
+
+Modul `py/audit_glb.py` memeriksa kontainer GLB 2.0 dan konsistensi referensi internal tanpa dependensi eksternal. Audit meliputi header/chunk, JSON, buffer, bufferView, accessor, mesh attributes/material, node, skin/joint, animation sampler/target, serta texture/image. Laporan juga memuat jumlah komponen dan estimasi segitiga untuk primitive mode TRIANGLES.
+
+Pada v0.3.24, `py/audit_mesh.py` memperluas audit ke data geometri aktual: jumlah vertex/segitiga, boundary edge, non-manifold edge, segitiga degenerat, keberadaan NORMAL dan TEXCOORD_0, rentang UV, serta jumlah bobot skin per vertex. Vertex dengan posisi identik dikelompokkan saat menghitung edge agar seam UV tidak otomatis dianggap sebagai boundary. Ini adalah audit diagnostik; tidak mengubah mesh dan tidak menyatakan kualitas anatomi/visual. Accessor sparse dan primitive non-TRIANGLES belum dianalisis penuh.
+
+```python
+from audit_glb import audit_glb
+report = audit_glb("discover/KND-001.glb")
+print(report["valid"], report["metrics"]["triangle_count_estimate"])
+```
+
+Hasil audit contoh tersimpan di `reports/KND-001_glb_audit.json`. Audit ini hanya memeriksa struktur file dan referensi; bukan penilaian anatomi, bentuk, tekstur, rig deformation, animasi, atau kompatibilitas engine. Lihat `CHANGELOG.md` untuk batasan versi.
+
+
+## Surface quality audit (v0.3.25)
+
+Audit mesh kini juga mengukur konsistensi arah winding pada edge manifold, posisi non-finite, serta panjang vektor NORMAL. Normal dianggap non-unit bila deviasi panjangnya melebihi 0,02; normal nol atau non-finite dilaporkan terpisah. Ringkasan metrik tersedia pada `mesh_audit.totals` dan `metrics` laporan GLB. Pemeriksaan winding hanya bermakna untuk edge yang dipakai tepat dua face; boundary dan non-manifold tetap dilaporkan tersendiri. Audit bersifat diagnostik dan tidak membalik face atau menghitung ulang normal otomatis.
+
+
+## Runtime hotfix (v0.3.26)
+Memperbaiki kesalahan sintaks JavaScript pada `js/app.js` yang menghentikan pemuatan modul utama. Perbaikan ini memulihkan pemasangan event handler untuk kontrol antarmuka, termasuk mode Advanced dan pemilihan berkas. Setelah mengunggah paket GitHub Pages baru, verifikasi label `v0.3.26` dan jalankan checklist di `GITHUB_PAGES_UJI.md`.

@@ -1,0 +1,90 @@
+{
+  "format": "glb",
+  "source": "KND-001.glb",
+  "valid": true,
+  "errors": [],
+  "warnings": [],
+  "counts": {
+    "nodes": 4,
+    "meshes": 1,
+    "materials": 1,
+    "textures": 2,
+    "images": 2,
+    "accessors": 31,
+    "bufferViews": 33,
+    "buffers": 1,
+    "skins": 1,
+    "animations": 4,
+    "scenes": 1,
+    "primitives": 1
+  },
+  "metrics": {
+    "file_bytes": 408248,
+    "declared_bytes": 408248,
+    "version": 2,
+    "buffer_declared_bytes": 401292,
+    "bin_chunk_bytes": 401292,
+    "triangle_count_estimate": 6164,
+    "mesh_boundary_edges": 0,
+    "mesh_nonmanifold_edges": 0,
+    "mesh_degenerate_triangles": 0,
+    "mesh_inconsistent_winding_edges": 0,
+    "mesh_invalid_positions": 0,
+    "mesh_invalid_normals": 0,
+    "mesh_nonunit_normals": 0
+  },
+  "mesh_audit": {
+    "valid": true,
+    "issues": [],
+    "warnings": [],
+    "totals": {
+      "triangles": 6164,
+      "vertices": 3820,
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "degenerate_triangles": 0,
+      "missing_normals": 0,
+      "missing_uv": 0,
+      "inconsistent_winding_edges": 0,
+      "invalid_positions": 0,
+      "invalid_normals": 0,
+      "nonunit_normals": 0
+    },
+    "primitives": [
+      {
+        "mesh": 0,
+        "primitive": 0,
+        "vertices": 3820,
+        "triangles": 6164,
+        "unique_edges": 9246,
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "inconsistent_winding_edges": 0,
+        "degenerate_triangles": 0,
+        "invalid_positions": 0,
+        "invalid_normals": 0,
+        "nonunit_normals": 0,
+        "normal_length_min": 0.9999999607060299,
+        "normal_length_max": 1.000000039560858,
+        "has_normals": true,
+        "has_uv0": true,
+        "uv_bounds": {
+          "min": [
+            0.0010567239951342344,
+            0.01774946041405201
+          ],
+          "max": [
+            0.9966689944267273,
+            0.9034730792045593
+          ]
+        },
+        "skin_weight_sums": {
+          "vertex_count": 3820,
+          "min_sum": 1.0,
+          "max_sum": 1.0,
+          "out_of_tolerance": 0
+        }
+      }
+    ]
+  }
+}
