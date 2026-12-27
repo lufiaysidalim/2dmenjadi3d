@@ -1,3 +1,66 @@
+## 0.3.34 — 2026-12-27
+
+- Model Astra mengikuti Panduan Proporsi Astra Minimalist (data/proporsi_astra.json).
+  - Manusia: dewasa 7,5 kepala, anak 6 kepala (jenis "Anak" atau kepala besar di foto): panjang badan, lengan, kaki, lebar bahu dan panggul.
+  - Kepala yang sengaja besar (alien, kartun) dipertahankan sebagai varian.
+  - Hewan berkaki empat, primata, reptil, kura, dan burung darat: rasio kepala, kaki, ekor, dan lebar badan ditarik ke rentang panduan.
+  - Katak, ikan, ular, burung terbang, kelelawar, dan laba-laba belum diubah.
+- Keterangan proporsi yang dipakai tampil di halaman hasil.
+
+## 0.3.33 — 2026-12-27
+
+Astra manusia/humanoid, dari lima lembar contoh baru:
+
+- Ukuran kepala diambil dari foto bila lehernya terlihat (kepala besar alien dan anak tetap besar).
+- Mata gelap besar (alien) dibentuk sebagai mata besar.
+- Rambut panjang sewarna kulit/baju dan gaun panjang satu potong kini dikenali; bayangan lantai tidak jadi lempeng.
+- Senjata panjang yang melintang di dada dibentuk (peredam, laras, teropong, popor) dan dipegang dua tangan; lengan terkunci saat bergerak.
+- Sosok bertudung dengan wajah tertutup: tudung, mantel bergerigi, dan kacamata.
+- Telinga makhluk yang menjulang jadi kerucut runcing.
+- Garis ban pinggang dipakai untuk memisahkan celana yang sewarna kulit pucat.
+- Gaun panjang mengikuti paha dan betis, sehingga tidak tertarik saat jalan atau duduk.
+
+## 0.3.32 — 2026-12-27
+
+- Astra manusia/humanoid dibentuk ulang mengikuti contoh acuan:
+  - Kepala lonjong dengan dagu meruncing halus; hidung segitiga lancip; mata lonjong gelap.
+  - Leher pendek yang selalu terlihat, dengan cincin kerah sebagai pemisah dari badan.
+  - Pinggang ramping, bahu lebih datar, lengan lebih kurus dan menempel di bahu.
+  - Rambut panjang: poni dua lempeng berbelah tengah dan rambut samping lurus.
+  - Rok pendek jadi pelat-pelat terpisah dengan kain depan berwarna lebih gelap.
+- Diperbaiki (Astra): potongan jubah, kaki, dan bayangan lantai tidak lagi menjadi lempeng tak beraturan; jubah kini satu lembar di belakang badan.
+
+## 0.3.31 — 2026-12-27
+
+- Baru: gaya **Astra** (simpel, simetris, sendi bola, warna rata). Pilihannya tampil sebagai dua kartu "Detail / Astra" di Mode Simpel maupun Advanced.
+  - Manusia dan humanoid: badan bersegi, sendi bola, wajah sederhana, rambut dan rok berbentuk pelat; sayap, telinga, dan benda di luar badan jadi lempeng tipis.
+  - Hewan: susunan berbeda per kelompok (kaki empat, kera, burung berdiri, burung terbang / kelelawar, ikan / paus, pari, ular / belut, kadal, kura-kura, katak, laba-laba). Ciri yang terbaca dari foto ikut dibuat: belalai dan gading gajah, surai dan moncong kuda, sayap terbuka, duri landak, ekor monyet.
+- Diperbaiki (mesin hewan, Detail dan Astra): arah foto samping terbaca terbalik sehingga wajah menempel di pantat. Arah kepala kini dibaca dari gambarnya (19 dari 19 lembar contoh benar; aturannya disetel pada lembar-lembar itu).
+- Diperbaiki (Detail): karakter bersayap tidak lagi menggembung; sayap jadi lempeng tipis di belakang badan.
+
+## 0.3.30 — 2026-12-27
+
+- Diperbaiki: kulit dan kain pucat di depan latar abu muda tidak lagi berlubang (cara pemotongan latar kedua, dipakai otomatis bila cara biasa melubangi objek). Sisa latar putih di sekitar rambut dan sela tangan dikupas.
+- Baru: lengan dibentuk sebagai bagian terpisah dari badan dan pakaian, sehingga gerakan lengan tidak menarik kain. Tangan yang menempel pakaian dipotong menurut lengan di atasnya; lengan yang menempel penuh dipisahkan menurut lipatan / bayangan di foto.
+- Lengan yang menyatu dengan sayap atau kostum berkaki banyak dikunci (gerakan lengan tidak dibuat).
+- Diperbaiki: lekuk wajah orang berkulit pucat / abu-abu hanya diterapkan 40%.
+- Diperbaiki: sisi kepala (telinga, rambut) kini diwarnai dari foto samping.
+
+## 0.3.29 — 2026-12-27
+
+- Diperbaiki: orang tampak gemuk dari samping bila memegang senjata/tongkat. Tonjolan kurus pada foto samping kini tidak menentukan tebal badan.
+- Diperbaiki: gerakan menarik badan/kain sampai rusak. Bila lengan menempel badan atau memegang benda, lengan dikunci ke dada dan gerakan lengan tidak dibuat (ada keterangan di catatan hasil).
+- Belum bisa: senjata dan aksesori masih menyatu dengan badan sebagai satu permukaan.
+
+## 0.3.28 — 2026-12-27
+
+- Halaman Periksa dirapikan: daftar 6 centang di atas dihapus, tiap gambar punya satu kartu persegi 1:1 yang besar.
+- Pilihan per gambar: **Pakai / Ragu / Tidak**, tombol "Pakai semua", dan **Acuan utama** (boleh lebih dari satu).
+- Acuan utama dan Ragu dipakai mesin: bobot bentuk samping/atas, pemilihan foto untuk warna, dan pencocokan hewan.
+- Petak arsip (belum dipakai mesin) dipindah ke bagian terlipat.
+- Diperbaiki: "Tidak" pada gambar detail kini benar-benar berlaku; mengganti wajah samping tidak lagi menimpa wajah depan.
+- Diperbaiki: "Simpan proyek" gagal untuk hasil lembar orang yang memakai foto wajah.
+
 ## 0.3.27 — perbaikan agar aplikasi berjalan (tanpa fitur baru)
 - File yang terunggah ke akar repositori dikembalikan ke `js/` dan `py/`. Folder `js/app.js` lama berisi `\n` harfiah yang mematikan seluruh tombol.
 - `py/validasi_panel.py` dan `py/registrasi_tampilan.py` kini dimuat oleh `js/worker.js`; sebelumnya seluruh mesin Python gagal dimuat.

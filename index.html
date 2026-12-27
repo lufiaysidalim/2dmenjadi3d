@@ -18,7 +18,7 @@
 </head>
 <body data-tahap="pilih" data-tab="gerak">
 <header>
-  <h1 class="identitas-aplikasi"><a id="beranda" href="./" title="Kembali ke awal dan mulai dari nol">Gambar3D</a><small id="versi-aplikasi" aria-label="Versi aplikasi">v0.3.27</small></h1>
+  <h1 class="identitas-aplikasi"><a id="beranda" href="./" title="Kembali ke awal dan mulai dari nol">Gambar3D</a><small id="versi-aplikasi" aria-label="Versi aplikasi">v0.3.34</small></h1>
   <a class="tautan-sampel" href="contoh/">Coba sampel GLB</a>
   <button type="button" id="toggleModeGlobal" class="mode-global" aria-label="Beralih ke pengaturan Advanced">Advanced</button>
   <ol id="langkah">
@@ -125,20 +125,25 @@
 
       <!-- 2. hasil pemisahan per tampak -->
       <section id="s-periksa" class="kartu" hidden>
-        <h2>Periksa gambar sebelum dibuat 3D</h2>
-        <p class="kecil">Cocokkan setiap potongan dengan labelnya. Jika ada gambar yang salah, ubah label, potong ulang, atau tandai Abaikan. Jangan lanjutkan bila tampilan utama saling bertentangan.</p>
-        <p class="kecil">Periksa nama tiap potongan. <b>Depan (utama)</b> wajib ada: sudutnya mengikuti anjuran jenis objek.
-          <b>Samping kiri</b> = depan objek di kanan gambar, <b>samping kanan</b> = depan di kiri, <b>atas</b> = depan di bawah,
-          <b>bawah</b> = depan di atas, <b>miring</b> = sudut 3/4.</p>
-        <div id="ringkasanPanel" class="ringkasan-panel" hidden></div>
-        <div id="konfirmasiPanel" class="konfirmasi-panel" hidden>
-          <strong>Konfirmasi enam tampilan utama</strong>
-          <p class="kecil">Aplikasi dapat memotong enam tampilan geometri, tetapi belum memahami isi gambar seperti manusia. Cocokkan depan, belakang, atas, bawah, kiri, dan kanan. Jika salah, ubah label atau abaikan tampilan tersebut.</p>
-          <div id="daftarKonfirmasiPanel"></div>
-          <p id="statusKonfirmasiPanel" class="anjuran awas" role="status"></p>
-        </div>
+        <h2>Periksa gambar</h2>
+        <p class="kecil">Pilih <b>Pakai</b>, <b>Ragu</b>, atau <b>Tidak</b> pada tiap gambar. Centang <b>Acuan utama</b> pada gambar yang paling benar (boleh lebih dari satu).</p>
+        <div id="bilahPeriksa" class="bilah-periksa" hidden><span id="ringkasanPanel" role="status"></span><button type="button" class="kedua" id="pakaiSemua">Pakai semua</button></div>
         <div id="hasilAuditKonsistensi" class="hasil-audit-konsistensi" role="status" hidden></div>
         <div id="potongan"></div>
+        <div id="konfirmasiPanel" hidden>
+          <h3>Gambar detail</h3>
+          <div id="daftarKonfirmasiPanel" class="galeri-detail"></div>
+        </div>
+        <details id="panelArsip" hidden>
+          <summary>Gambar lain (arsip, belum dipakai mesin)</summary>
+          <div id="daftarArsip" class="galeri-detail"></div>
+        </details>
+        <details id="bantuanArah">
+          <summary>Arti label tampak</summary>
+          <p class="kecil"><b>Depan</b> wajib ada. <b>Samping kiri</b> = muka objek di kanan gambar, <b>samping kanan</b> = muka di kiri,
+            <b>atas</b> = muka di bawah, <b>bawah</b> = muka di atas, <b>miring</b> = sudut 3/4.
+            <b>Ragu</b> = tetap dipakai, tetapi hanya sebagai pelengkap.</p>
+        </details>
         <details id="manual">
           <summary>Potong manual</summary>
           <p class="kecil">Tarik kotak pada lembar untuk menambah potongan.</p>
@@ -253,13 +258,12 @@
       <form id="aturan" class="kartu" hidden>
         <h2 id="judulAturan">Pengaturan pembuatan 3D</h2>
         <p class="kecil" id="ringkasanMode">Mode Simpel memakai setelan awal yang aman. Buka Advanced di bagian awal untuk mengubah parameter teknis.</p>
-        <label>Model generator 3D
-          <select name="mode3d" id="mode3d">
-            <option value="detailed" selected>Detailed 3D — mesin existing</option>
-            <option value="astra">Astra — bentuk polos, tanpa bulu 3D</option>
-          </select>
-          <span class="kecil" id="mode3dInfo">Detailed mempertahankan pengaturan kualitas dan detail saat ini.</span>
-        </label>
+        <fieldset id="kotakGaya">
+          <legend>Gaya model 3D</legend>
+          <label class="gaya"><input type="radio" name="mode3d" value="detailed" checked><span><b>Detail</b><small>Bentuk mengikuti foto, tekstur asli</small></span></label>
+          <label class="gaya"><input type="radio" name="mode3d" value="astra"><span><b>Astra</b><small>Simpel dan simetris, sendi bola, warna rata</small></span></label>
+          <span class="kecil" id="mode3dInfo">Astra berlaku untuk manusia, humanoid, dan hewan.</span>
+        </fieldset>
         <label class="cek"><input type="checkbox" name="gerak" checked> Pasang rangka dan gerakan</label>
         <label class="cek"><input type="checkbox" name="bulu" checked> Bulu 3D (binatang berbulu, tampak depan)</label>
         <fieldset id="kotakPose" hidden>
