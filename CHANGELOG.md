@@ -1,5 +1,15 @@
+## 0.3.27 — perbaikan agar aplikasi berjalan (tanpa fitur baru)
+- File yang terunggah ke akar repositori dikembalikan ke `js/` dan `py/`. Folder `js/app.js` lama berisi `\n` harfiah yang mematikan seluruh tombol.
+- `py/validasi_panel.py` dan `py/registrasi_tampilan.py` kini dimuat oleh `js/worker.js`; sebelumnya seluruh mesin Python gagal dimuat.
+- Audit enam tampilan menerima data `memoryview`.
+- Buka proyek: cadangan geometri dengan UV per sudut muka kini lolos validasi; bila cadangan bermasalah, foto tetap dibuka.
+- Mode Simpel: permintaan mengetuk mata membuka Advanced, karena kotaknya tersembunyi di Mode Simpel.
+- Pesan info hilang sendiri setelah 8 detik agar tidak menutupi tombol di HP.
+- Teks `\n` yang tercetak di layar dihapus; keterangan mode Astra disamakan dengan setelan sebenarnya.
+- Halaman contoh memakai `discover/KND-001.glb`; empat fungsi audit di worker kini menyiapkan Python dulu.
+
 ## 0.3.26 — JavaScript startup hotfix
-- Fixed a literal `\\n` sequence accidentally inserted between two JavaScript statements in `js/app.js`; this caused a fatal module parse error and prevented all application event handlers from being registered.
+- Fixed a literal `\n` sequence accidentally inserted between two JavaScript statements in `js/app.js`; this caused a fatal module parse error and prevented all application event handlers from being registered.
 - Added a regression test that checks the affected source fragment and validates the expected upload/Advanced control wiring remains present.
 - Updated visible application and sample-viewer version labels to 0.3.26.
 - This is a runtime hotfix, not the planned UV/material quality-control milestone.

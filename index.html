@@ -18,7 +18,7 @@
 </head>
 <body data-tahap="pilih" data-tab="gerak">
 <header>
-  <h1 class="identitas-aplikasi"><a id="beranda" href="./" title="Kembali ke awal dan mulai dari nol">Gambar3D</a><small id="versi-aplikasi" aria-label="Versi aplikasi">v0.3.26</small></h1>
+  <h1 class="identitas-aplikasi"><a id="beranda" href="./" title="Kembali ke awal dan mulai dari nol">Gambar3D</a><small id="versi-aplikasi" aria-label="Versi aplikasi">v0.3.27</small></h1>
   <a class="tautan-sampel" href="contoh/">Coba sampel GLB</a>
   <button type="button" id="toggleModeGlobal" class="mode-global" aria-label="Beralih ke pengaturan Advanced">Advanced</button>
   <ol id="langkah">
@@ -125,7 +125,8 @@
 
       <!-- 2. hasil pemisahan per tampak -->
       <section id="s-periksa" class="kartu" hidden>
-        <h2>Periksa gambar sebelum dibuat 3D</h2>\n        <p class="kecil">Cocokkan setiap potongan dengan labelnya. Jika ada gambar yang salah, ubah label, potong ulang, atau tandai Abaikan. Jangan lanjutkan bila tampilan utama saling bertentangan.</p>
+        <h2>Periksa gambar sebelum dibuat 3D</h2>
+        <p class="kecil">Cocokkan setiap potongan dengan labelnya. Jika ada gambar yang salah, ubah label, potong ulang, atau tandai Abaikan. Jangan lanjutkan bila tampilan utama saling bertentangan.</p>
         <p class="kecil">Periksa nama tiap potongan. <b>Depan (utama)</b> wajib ada: sudutnya mengikuti anjuran jenis objek.
           <b>Samping kiri</b> = depan objek di kanan gambar, <b>samping kanan</b> = depan di kiri, <b>atas</b> = depan di bawah,
           <b>bawah</b> = depan di atas, <b>miring</b> = sudut 3/4.</p>
@@ -154,7 +155,8 @@
 
       <!-- klasifikasi dan deskripsi: tampil sejak awal -->
       <section id="s-jenis" class="kartu">
-        <h2>Jenis objek &amp; deskripsi</h2>\n        <p class="kecil">Mode Simpel akan mengisi otomatis jika jenis objek sudah dikenali. Jika belum, pilih klasifikasi di sini agar mesin menggunakan bentuk yang sesuai.</p>
+        <h2>Jenis objek &amp; deskripsi</h2>
+        <p class="kecil">Mode Simpel akan mengisi otomatis jika jenis objek sudah dikenali. Jika belum, pilih klasifikasi di sini agar mesin menggunakan bentuk yang sesuai.</p>
         <label id="kotakDeskripsi">Deskripsi objek
           <textarea id="deskripsi" rows="2" placeholder="Contoh: halus, logam, simetris, tinggi 20 cm"></textarea>
           <span id="dikenali" class="kecil"></span>
@@ -249,11 +251,12 @@
 
       <!-- aturan: dipakai sebelum dan sesudah proses -->
       <form id="aturan" class="kartu" hidden>
-        <h2 id="judulAturan">Pengaturan pembuatan 3D</h2>\n        <p class="kecil" id="ringkasanMode">Mode Simpel memakai setelan awal yang aman. Buka Advanced di bagian awal untuk mengubah parameter teknis.</p>
+        <h2 id="judulAturan">Pengaturan pembuatan 3D</h2>
+        <p class="kecil" id="ringkasanMode">Mode Simpel memakai setelan awal yang aman. Buka Advanced di bagian awal untuk mengubah parameter teknis.</p>
         <label>Model generator 3D
           <select name="mode3d" id="mode3d">
             <option value="detailed" selected>Detailed 3D — mesin existing</option>
-            <option value="astra">Astra Minimalist — bentuk sederhana</option>
+            <option value="astra">Astra — bentuk polos, tanpa bulu 3D</option>
           </select>
           <span class="kecil" id="mode3dInfo">Detailed mempertahankan pengaturan kualitas dan detail saat ini.</span>
         </label>
@@ -333,7 +336,8 @@
           <input type="range" id="laju" min="0.1" max="2" step="0.1" value="1"></label>
       </section>
       <section id="s-unduh" class="kartu" hidden>
-        <h2>Model 3D selesai</h2>\n        <p class="kecil">Putar model untuk memeriksa bentuk dari berbagai arah. Jika ada bagian yang kurang tepat, ubah pengaturan lalu proses ulang.</p>
+        <h2>Model 3D selesai</h2>
+        <p class="kecil">Putar model untuk memeriksa bentuk dari berbagai arah. Jika ada bagian yang kurang tepat, ubah pengaturan lalu proses ulang.</p>
         <div id="statistik" class="kecil"></div>
         <fieldset id="kotakUnduhPose" hidden>
           <legend>Pose yang diunduh</legend>

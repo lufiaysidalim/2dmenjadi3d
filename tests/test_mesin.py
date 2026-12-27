@@ -206,13 +206,14 @@ try:
     akar = Path(__file__).resolve().parent.parent / "data"
     rgba = cv2.cvtColor(cv2.imread(str(akar / "template12.png")), cv2.COLOR_BGR2RGBA)
     tampak = lembar.tampilan(rgba)
-    assert sorted(tampak) == ["belakang", "depan", "kanan", "kiri"], tampak and sorted(tampak)
+    assert sorted(tampak) == ["atas", "bawah", "belakang", "depan", "kanan", "kiri", "petak_bahan"], tampak and sorted(tampak)
+    tampak.pop("petak_bahan")
     katalog = json.loads((akar / "tekstur.json").read_text())["daftar"]
     assert all((akar / t["file"]).is_file() for t in katalog), "petak tekstur hilang"
     petak = cv2.cvtColor(cv2.imread(str(akar / katalog[0]["file"])), cv2.COLOR_BGR2RGBA)
     m = alur.bangun(dict(tampak, corak=petak), dict(keluarga="humanoid", gerakan=["Walk"], tinggi_cm=20))
     export.glb(m)
-    assert m["statistik"]["tertutup_rapat"] and m["statistik"]["tampilan"] == ["depan", "belakang", "kiri", "kanan"]
+    assert m["statistik"]["tertutup_rapat"] and set(m["statistik"]["tampilan"]) == {"depan", "belakang", "kiri", "kanan", "atas", "bawah"}
     print("lembar 12 kotak + corak lulus")
 except Exception as x:  # noqa: BLE001
     gagal.append(("lembar", "humanoid", repr(x)))
