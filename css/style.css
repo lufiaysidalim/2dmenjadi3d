@@ -230,3 +230,4 @@ body[data-mode="advanced"] #ringkasanMode{display:none}
 .tombol-ganti-panel:active{transform:translateY(1px)}
 
 .kartu-panel12 .tombol-ganti-panel{width:100%;box-sizing:border-box}
+.tautan-sampel{color:#93c5fd;font-size:.85rem;white-space:nowrap}

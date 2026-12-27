@@ -28,7 +28,7 @@
 <p class="status" id="detailStatus" aria-live="polite">Menyiapkan penampil…</p>
 </aside>
 </div>
-<footer>Gambar3D v0.3.26 · Viewer berbasis Three.js · Memerlukan koneksi internet untuk memuat pustaka viewer dari CDN.</footer>
+<footer>Gambar3D v0.3.27 · Viewer berbasis Three.js · Memerlukan koneksi internet untuk memuat pustaka viewer dari CDN.</footer>
 </main>
 <script type="module">
 import * as THREE from 'three';
@@ -42,13 +42,13 @@ scene.add(new THREE.HemisphereLight(0xffffff,0x667080,2));const key=new THREE.Di
 const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
 let root=null,mixer=null,clips=[],action=null,wire=false,materials=[];
 function resize(){const w=host.clientWidth,h=host.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(host);resize();
-const loader=new GLTFLoader();loader.load('../-q/KND-001.glb',g=>{
+const loader=new GLTFLoader();loader.load('../discover/KND-001.glb',g=>{
  root=g.scene;scene.add(root);const box=new THREE.Box3().setFromObject(root),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());root.position.sub(center);const span=Math.max(size.x,size.y,size.z)||1;camera.position.set(span*1.8,span*1.15,span*2.1);camera.near=span/1000;camera.far=span*100;camera.updateProjectionMatrix();controls.target.set(0,0,0);controls.update();
  let meshes=0,bones=0,mats=0;root.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){meshes++;for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m){materials.push(m);mats++}}if(o.isBone)bones++});
  clips=g.animations||[];document.querySelector('#meshCount').textContent=meshes;document.querySelector('#boneCount').textContent=bones;document.querySelector('#matCount').textContent=mats;document.querySelector('#clipCount').textContent=clips.length;
  const select=document.querySelector('#anim');clips.forEach((c,i)=>{const op=document.createElement('option');op.value=String(i);op.textContent=c.name||`Animasi ${i+1}`;select.append(op)});
  if(clips.length){mixer=new THREE.AnimationMixer(root);select.value='0';play(0)}status.remove();detail.textContent=`Model berhasil dimuat · ${meshes} mesh · ${clips.length} klip animasi`;
-},undefined,e=>{status.textContent='Gagal memuat GLB. Periksa koneksi atau lokasi berkas -q/KND-001.glb.';detail.textContent=String(e?.message||e)});
+},undefined,e=>{status.textContent='Gagal memuat GLB. Periksa koneksi atau lokasi berkas discover/KND-001.glb.';detail.textContent=String(e?.message||e)});
 function play(i){if(!mixer)return;if(action)action.stop();action=i>=0?mixer.clipAction(clips[i]):null;if(action)action.reset().play()}
 document.querySelector('#anim').addEventListener('change',e=>play(Number(e.target.value)));
 document.querySelector('#wire').addEventListener('click',()=>{wire=!wire;materials.forEach(m=>m.wireframe=wire)});
