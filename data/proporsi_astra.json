@@ -1,0 +1,28 @@
+{
+  "sumber": "Panduan Proporsi Karakter Gambar3D - Astra Minimalist v1.0 (revisi)",
+  "toleransi": 0.1,
+  "manusia": {
+    "dewasa": {"nama": "dewasa 7,5 kepala", "kepala_total": 7.5, "leher": 0.35, "torso": 1.55, "panggul": 0.9, "kaki": 3.7,
+               "paha": 1.85, "betis": 1.83, "lengan_atas": 1.2, "lengan_bawah": 1.15, "tangan": 0.75, "bahu": 2.0, "pinggul": 1.4},
+    "anak": {"nama": "anak 6 kepala", "kepala_total": 6.0, "leher": 0.25, "torso": 1.35, "panggul": 0.7, "kaki": 2.7,
+             "paha": 1.25, "betis": 1.25, "lengan_atas": 0.92, "lengan_bawah": 0.87, "tangan": 0.6, "bahu": 1.7, "pinggul": 1.3}
+  },
+  "hewan": {
+    "mamalia_kecil":  {"kepala": [0.25, 0.45], "kaki": [0.35, 0.65], "ekor": [0.05, 0.35], "lebar": [0.30, 0.50]},
+    "burung":         {"kepala": [0.20, 0.40], "kaki": [0.15, 0.35], "ekor": [0.10, 0.35], "lebar": [0.30, 0.55]},
+    "reptil":         {"kepala": [0.20, 0.40], "kaki": [0.15, 0.35], "ekor": [0.50, 1.00], "lebar": [0.25, 0.45]},
+    "berperisai":     {"kepala": [0.18, 0.32], "kaki": [0.12, 0.28], "ekor": [0.05, 0.25], "lebar": [0.45, 0.75]},
+    "mamalia_sedang": {"kepala": [0.25, 0.45], "kaki": [0.55, 0.90], "ekor": [0.25, 0.65], "lebar": [0.30, 0.50]},
+    "mamalia_besar":  {"kepala": [0.25, 0.50], "kaki": [0.45, 0.80], "ekor": [0.25, 0.75], "lebar": [0.35, 0.60]},
+    "mamalia":        {"kepala": [0.25, 0.50], "kaki": [0.30, 0.90], "ekor": [0.05, 0.75], "lebar": [0.30, 0.65]},
+    "primata":        {"kepala": [0.25, 0.45], "kaki": [0.35, 0.70], "lebar": [0.35, 0.60]},
+    "buaya":          {"kepala": [0.20, 0.40], "kaki": [0.12, 0.28], "ekor": [0.70, 1.30], "lebar": [0.25, 0.45]}
+  },
+  "jenis": {
+    "OBJ-026": "anak",
+    "OBJ-041": "mamalia_sedang", "OBJ-042": "mamalia_sedang", "OBJ-043": "mamalia_sedang",
+    "OBJ-046": "mamalia_kecil", "OBJ-047": "mamalia_kecil", "OBJ-048": "mamalia_kecil",
+    "OBJ-059": "buaya"
+  },
+  "rangka": {"kaki4": "mamalia", "primata": "primata", "kadal": "reptil", "kura": "berperisai", "burung_darat": "burung"}
+}

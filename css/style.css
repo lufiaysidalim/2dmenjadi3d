@@ -43,10 +43,23 @@ button:disabled{opacity:.5;cursor:default}
 .cip{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .cip span{background:var(--bg);border-radius:99px;padding:2px 9px;font-size:.78rem}
 .papan{background:repeating-conic-gradient(#5b6478 0 25%,#737d93 0 50%) 0/18px 18px;border-radius:8px}
-#potongan{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
-.potong{display:flex;flex-direction:column;gap:5px;background:var(--bg);padding:7px;border-radius:10px}
-.potong canvas{width:100%;height:150px;object-fit:contain}
-.potong .tombol button{flex:1;padding:5px 2px;font-size:.78rem}
+#potongan,.galeri-detail{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.potong{display:flex;flex-direction:column;gap:7px;background:var(--bg);padding:8px;border-radius:12px;border:2px solid var(--garis);min-width:0}
+.potong[data-pilihan=pakai]{border-color:#2f9e5b}
+.potong[data-pilihan=ragu]{border-color:#c98a1d}
+.potong[data-pilihan=tidak]{border-color:#b83b3b}
+.potong[data-pilihan=tidak] canvas{opacity:.35}
+.potong.utama-acuan{box-shadow:0 0 0 3px var(--utama)}
+.potong canvas{width:100%;height:auto;aspect-ratio:1/1;border-radius:8px}
+.potong .tombol button{flex:1;padding:6px 2px;font-size:.82rem}
+.potong .tombol .tombol-ganti-panel{flex:1.6;min-height:0;padding:6px 2px}
+.potong .cek{font-size:.84rem;align-items:center}
+.pilihan-pakai{display:flex;gap:4px}
+.pilihan-pakai button{flex:1;padding:8px 2px;font-size:.84rem;min-width:0}
+.pilihan-pakai .pakai[aria-pressed=true]{background:#2f9e5b;font-weight:700}
+.pilihan-pakai .ragu[aria-pressed=true]{background:#c98a1d;font-weight:700}
+.pilihan-pakai .tidak[aria-pressed=true]{background:#b83b3b;font-weight:700}
+.bilah-periksa{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--garis);border-radius:9px;background:#3b82f611;font-size:.86rem}
 #lembar canvas{width:100%;display:block;touch-action:none;cursor:crosshair;margin-bottom:8px}
 #petaPindai{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #petaPindai figure{margin:0;background:var(--bg);border-radius:8px;padding:5px;text-align:center;font-size:.75rem;color:var(--redup)}
@@ -192,6 +205,13 @@ body[data-mode="simple"] #aturan>.baris,
 body[data-mode="simple"] #aturan>#contohCorak,
 body[data-mode="simple"] #aturan>#kotakPose{display:none!important}
 body[data-mode="simple"] #aturan #ringkasanMode{display:block}
+body[data-mode="simple"] #aturan>#kotakGaya{display:flex!important}
+#kotakGaya label.gaya{flex:none;flex-direction:row;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--garis);border-radius:10px;cursor:pointer;color:inherit}
+#kotakGaya label.gaya span{display:flex;flex-direction:column;gap:2px}
+#kotakGaya label.gaya b{font-size:.95rem}
+#kotakGaya label.gaya small{font-size:.76rem;color:var(--redup)}
+#kotakGaya label.gaya:has(input:checked){border-color:var(--utama);background:#3b82f61c}
+#kotakGaya input{width:auto;margin:0;flex:none}
 body[data-mode="simple"] #aturan #ok{width:100%;padding:12px;font-size:1rem}
 body[data-mode="advanced"] #ringkasanMode{display:none}
 #s-unggah #jatuh{padding:25px 12px}
@@ -204,30 +224,29 @@ body[data-mode="advanced"] #ringkasanMode{display:none}
 }
 
 /* Validasi manual tiap panel pada lembar 12 tampilan */
-.ringkasan-panel{padding:10px 12px;border:1px solid var(--garis);border-radius:9px;background:#3b82f611;font-size:.82rem}
-.konfirmasi-panel{padding:12px;border:1px solid #b9852d88;border-radius:10px;background:#b9852d12;display:flex;flex-direction:column;gap:8px}
-.konfirmasi-panel>strong{font-size:.9rem}
 #daftarKonfirmasiPanel{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
-.konfirmasi-satu{font-size:.78rem;align-items:flex-start;gap:6px;min-width:0}
-.konfirmasi-satu input{margin-top:3px;flex:0 0 auto}
-.konfirmasi-satu span{line-height:1.35}
 @media(max-width:420px){#daftarKonfirmasiPanel{grid-template-columns:1fr}}
 
 .hasil-audit-konsistensi{padding:10px 12px;border-radius:9px;border:1px solid #b9852d88;background:#b9852d12;font-size:.82rem;line-height:1.45}
 .hasil-audit-konsistensi[data-status="no_obvious_conflict"]{border-color:#279b6b77;background:#279b6b10}
 .hasil-audit-konsistensi p{margin:5px 0 0;color:var(--teks-sekunder)}
 
-.galeri-panel12{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
-.kartu-panel12{min-width:0;padding:9px;border:1px solid var(--garis,#39445a);border-radius:10px;background:var(--panel,#171f31);display:flex;flex-direction:column;gap:7px}
-.kartu-panel12 strong{font-size:.86rem;text-transform:capitalize}
-.kartu-panel12 small{font-size:.75rem;line-height:1.35;color:var(--teks-sekunder)}
-.panel12-preview{width:100%;height:130px;object-fit:contain;background:#e5e7eb;border-radius:7px}
-.kartu-panel12 .cek{font-size:.78rem;align-items:flex-start}
-@media(max-width:430px){.galeri-panel12{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.panel12-preview{height:100px}.kartu-panel12{padding:7px}}
 
 .tombol-ganti-panel{display:flex;align-items:center;justify-content:center;min-height:36px;padding:7px 9px;border:1px solid var(--aksen,#4b8df8);border-radius:8px;color:var(--teks,#eef2ff);font-size:.78rem;font-weight:600;text-align:center;cursor:pointer;background:rgba(59,130,246,.10)}
 .tombol-ganti-panel:focus-within{outline:2px solid #f4b740;outline-offset:2px}
 .tombol-ganti-panel:active{transform:translateY(1px)}
 
-.kartu-panel12 .tombol-ganti-panel{width:100%;box-sizing:border-box}
 .tautan-sampel{color:#93c5fd;font-size:.85rem;white-space:nowrap}
+
+/* Tahap periksa: gambar memakai seluruh lebar, 3 kartu per baris di layar lebar */
+body[data-tahap=periksa] #panggung{display:none}
+body[data-tahap=periksa] #kiri>*{width:100%;max-width:1100px;margin-left:auto;margin-right:auto}
+@media (min-width:900px){
+  body[data-tahap=periksa] #potongan,body[data-tahap=periksa] .galeri-detail{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+}
+@media (min-width:1000px) and (min-height:561px){
+  body[data-tahap=periksa] main{grid-template-columns:minmax(0,1fr)}
+}
+@media (orientation:landscape) and (max-height:560px){
+  body[data-tahap=periksa] main{grid-template-columns:minmax(0,1fr)}
+}
