@@ -216,13 +216,14 @@ def _setengah_badan(u, y, tinggi):
 
 
 def _mata(m, c, rx, ry, rz, ukuran, j, naik=0.2):
-    """Sepasang mata putih-hitam di depan kepala."""
+    """Sepasang mata manik gelap berkilau di depan kepala (gaya acuan Astra: tanpa putih mata)."""
     for t in (-1, 1):
         arah = np.array([t * 0.56, naik, 0.8])
         arah /= np.linalg.norm(arah)
         p = c + arah * [rx, ry, rz]
-        m.tambah(bola(p - arah * 0.25 * ukuran, ukuran, ukuran, 0.75 * ukuran, n=10, lapis=5), "putih", j)
-        m.tambah(bola(p + arah * 0.4 * ukuran, 0.55 * ukuran, 0.6 * ukuran, 0.4 * ukuran, n=8, lapis=5), "mata", j)
+        m.tambah(bola(p, 0.68 * ukuran, 0.74 * ukuran, 0.6 * ukuran, n=10, lapis=5), "mata", j)
+        kilau = p + arah * 0.6 * ukuran + [-t * 0.14 * ukuran, 0.2 * ukuran, 0]
+        m.tambah(bola(kilau, 0.13 * ukuran, 0.15 * ukuran, 0.08 * ukuran, n=6, lapis=4), "putih", j)
 
 
 def _telinga(m, c, rx, ry, panjang, j, lebar):
@@ -297,6 +298,7 @@ def susun_kaki4(u, m, kera=False):
         if not len(b) or u.y(b[-1]) < yc + 0.35 * ry:
             pantat = float(max(pantat, u.z(c) - 0.1 * ry))
             break
+    pantat = float(min(pantat, zb - 0.3 * ry))                      # badan harus menutupi pangkal kaki belakang
     r_kaki = float(np.clip(max(r_kaki, 0.17 * ry), 0.028, 0.09))
     lebar_depan = lambda f: max([0] + [b - a for a, b in astra._rentang(u.muka[u.iy(f)])]) / S
     gajah = lebar_depan(0.8) > 1.6 * lebar_depan(0.45) > 0          # daun telinga jauh lebih lebar dari badan

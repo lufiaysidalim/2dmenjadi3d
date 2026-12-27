@@ -20,6 +20,8 @@ import miring
 import pindai
 import pose
 import proporsi
+import acuan_astra
+import figur
 import rangka
 import satwa
 import templat
@@ -156,6 +158,10 @@ def bangun(tampilan, param=None, lapor=lambda teks, persen: None):
     mode = param.get("mode3d", "detailed")
     if mode == "astra":
         kel = param.get("keluarga")
+        # acuan yang punya figur (hewan dan MC): bentuk, rangka, warna, dan pose dibangun dari acuannya
+        pilihan = acuan_astra.cari(param.get("acuan_astra"))
+        if pilihan and figur.ada(pilihan["kode"]) and not (pilihan.get("juga_manusia") and kel in HUMANOID):
+            return _bangun_figur(param, pilihan, lapor)
         # lembar monyet/orangutan (ada foto samping dan atas) memakai susunan hewan, bukan orang
         if kel == "primata" and {"depan", "atas"} <= set(tampilan) and {"kiri", "kanan"} & set(tampilan):
             D = satwa.konfigurasi(param.get("jenis_id"), kel)
@@ -210,7 +216,9 @@ def _bangun_astra(tampilan, param, lapor):
     titik = titik_editor(rapi["depan"], p)["titik"]
     lapor("Menyusun bentuk Astra...", 45)
     b = astra.bentuk(rapi, titik)
-    ket = proporsi.manusia(b, p.get("jenis_id"))
+    pilihan = acuan_astra.cari(p.get("acuan_astra"))
+    ket = proporsi.manusia(b, p.get("jenis_id"), pilihan if pilihan and acuan_astra.cocok(pilihan, True) else None)
+    warna_acuan = acuan_astra.terapkan(b, p.get("acuan_astra"), True)
 
     def rig(v, ubah):
         idx, bobot = rangka.rapikan_bobot(b["bobot"])
@@ -220,6 +228,8 @@ def _bangun_astra(tampilan, param, lapor):
     hasil = _rakit_astra(p, b, rig, lapor, [s for s in mesher.SISI if s in rapi], b["lempeng"])
     if ket:
         hasil["statistik"]["proporsi"] = ket
+    if warna_acuan:
+        hasil["statistik"]["acuan_astra"] = warna_acuan
     hasil["statistik"]["lengan_kunci"] = bool(b["pegang"] and p.get("gerak", True))
     return hasil
 
@@ -232,7 +242,9 @@ def _bangun_astra_hewan(tampilan, param, D, lapor):
     foto = {n: img for n, img in tampilan.items() if n in mesher.SISI}
     lapor("Menyusun bentuk Astra...", 45)
     b = astra_hewan.bentuk(foto, D, p["keluarga"])
-    ket = proporsi.hewan(b, p["keluarga"], p.get("jenis_id"))
+    pilihan = acuan_astra.cari(p.get("acuan_astra"))
+    ket = proporsi.hewan(b, p["keluarga"], p.get("jenis_id"), pilihan)
+    warna_acuan = acuan_astra.terapkan(b, p.get("acuan_astra"), False)
 
     def rig(v, ubah):
         pos, ujung = ubah(b["pos"]), ubah(b["ujung"])
@@ -246,6 +258,40 @@ def _bangun_astra_hewan(tampilan, param, D, lapor):
     hasil = _rakit_astra(p, b, rig, lapor, b["tampilan"], [])
     if ket:
         hasil["statistik"]["proporsi"] = ket
+    if warna_acuan:
+        hasil["statistik"]["acuan_astra"] = warna_acuan
+    return hasil
+
+
+def _bangun_figur(param, pilihan, lapor):
+    """Figur hewan atau karakter sesuai gambar acuan (lihat figur.py). Foto yang diunggah tidak ikut menentukan bentuknya."""
+    p = dict(mesher.DEFAULT, **param)
+    p.pop("cetakan", None)
+    nama = f"{pilihan['kode']} {pilihan['nama']}"
+    lapor(f"Menyusun figur {nama}...", 35)
+    b = figur.bentuk(pilihan)
+    diminta = p.get("gerakan")
+    daftar = list(b["gerakan"])
+    if diminta is not None:
+        cocok = [n for n in daftar if n in diminta or (n == "Hang" and "Swing" in diminta)]
+        daftar = cocok if cocok or not diminta else daftar
+
+    def rig(v, ubah):
+        if b["keluarga"] == "humanoid":
+            bobot = b["bobot"].astype(np.float32)
+            bobot[:, 0] = 1 - bobot[:, 1:].sum(1)
+            return _humanoid("humanoid", dict(P=b["P"], idx=b["idx"], bobot=bobot), v, ubah, daftar)
+        pos, ujung = ubah(b["pos"]), ubah(b["ujung"])
+        kerangka = gerak.Kerangka(b["nama"], b["induk"], pos, ujung, b["rantai"], v, b["idx"], b["bobot"], (0, 0, 1))
+        klip = gerak.klip_hewan(kerangka, b["keluarga"], daftar)
+        return dict(nama=b["nama"], induk=b["induk"], pos=pos, idx=b["idx"],
+                    bobot=b["bobot"].astype(np.float32), klip=klip, properti={})
+
+    hasil = _rakit_astra(p, b, rig, lapor, [], [])
+    hasil["statistik"]["acuan_astra"] = dict(
+        kode=pilihan["kode"], bertekstur=b.get("atlas") is not None,
+        keterangan=f"Figur acuan {nama}: bentuk, proporsi, rangka, warna, dan pose mengikuti gambar acuan. "
+                   "Foto Anda tidak menentukan bentuknya; pilih \"Tanpa acuan\" bila ingin bentuk dari foto.")
     return hasil
 
 
@@ -263,6 +309,8 @@ def _rakit_astra(p, b, buat_rig, lapor, tampilan, lempeng):
     lapor("Mewarnai bidang...", 70)
     atlas, uv_warna = astra.atlas_palet(b["palet"])
     uv = np.repeat(uv_warna[label][:, None, :], 4, axis=1)
+    if b.get("atlas") is not None:                 # figur bertekstur (MC): tiap bidang punya petaknya sendiri
+        atlas, uv = b["atlas"], b["uv"]
     normal_datar = np.zeros((64, 64, 3), np.uint8)
     normal_datar[:] = (128, 128, 255)
     tri = mesher.segitigakan(v, q)

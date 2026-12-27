@@ -26,8 +26,9 @@ def _koma(x):
 
 
 # ---------------------------------------------------------------- manusia / humanoid
-def manusia(b, jenis_id=None):
-    """Ubah b (hasil astra.bentuk) di tempat. Hasil: keterangan proporsi, atau None."""
+def manusia(b, jenis_id=None, acuan=None):
+    """Ubah b (hasil astra.bentuk) di tempat. Hasil: keterangan proporsi, atau None.
+    acuan: karakter database yang dipilih; jumlah kepalanya menggantikan panduan umum."""
     data = muat()
     if data is None:
         return None
@@ -43,6 +44,14 @@ def manusia(b, jenis_id=None):
         besar = kepala / T >= 1.1 / data["manusia"]["dewasa"]["kepala_total"]
         pilih = "anak" if besar and not b.get("makhluk") and not b.get("mata_besar") else "dewasa"
     t = data["manusia"][pilih]
+    if acuan and acuan.get("kepala_total"):
+        pilih, n = "acuan", float(acuan["kepala_total"])
+        t = dict(data["manusia"]["dewasa"])
+        kali = (n - 1) / (t["kepala_total"] - 1)          # badan, lengan, dan lebar ikut mengecil bersama
+        for k in ("leher", "torso", "panggul", "kaki", "paha", "betis", "lengan_atas", "lengan_bawah", "tangan",
+                  "bahu", "pinggul"):
+            t[k] *= kali
+        t.update(kepala_total=n, nama=f"acuan {acuan['kode']}, {_koma(n)} kepala")
     baku = T / t["kepala_total"]
     varian = kepala > baku * (1 + data["toleransi"])       # kepala sengaja besar (alien, kartun): dipertahankan
     h = kepala if varian else baku
@@ -168,12 +177,12 @@ def _bola_sendi(q, kunci, n):
     return [pakai[label[pakai] == k] for k in np.unique(label[pakai])]
 
 
-def hewan(b, keluarga, jenis_id=None):
+def hewan(b, keluarga, jenis_id=None, acuan=None):
     """Tarik rasio yang di luar rentang panduan kembali ke tepi rentang (dengan toleransi)."""
     data = muat()
     if data is None:
         return None
-    kelompok = data["jenis"].get(jenis_id)
+    kelompok = (acuan or {}).get("proporsi") or data["jenis"].get(jenis_id)
     if kelompok not in data["hewan"]:
         kelompok = data["rangka"].get("primata" if keluarga == "primata" else b["rangka"])
     if kelompok is None:
