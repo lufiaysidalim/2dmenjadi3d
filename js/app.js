@@ -805,8 +805,51 @@ function angka() {
 }
 const awalForm = bacaForm();
 angka();
+// ---------- database karakter Astra ----------
+let daftarAcuan = [];
+let acuanDipilihSendiri = false;
+// acuan yang modelnya dibangun dari database (py/figur.py), bukan dari foto
+const punyaFigur = k => Boolean(k) && (k.bentuk === "hewan" || k.kode === "SA-088");
+function tampilAcuan() {
+  const k = daftarAcuan.find(a => a.kode === $("#acuanAstra").value);
+  $("#acuanGambar").hidden = !k;
+  if (k) {
+    $("#acuanGambar").src = `data/astra_acuan/${k.kode}.jpg`;
+    $("#acuanGambar").alt = `Gambar acuan ${k.nama}`;
+  }
+  $("#acuanCiri").textContent = !k ? "" : punyaFigur(k)
+    ? `${k.ciri} Figur dari database: bentuk, proporsi, rangka, warna, dan pose mengikuti gambar acuan, bukan foto.`
+    : `${k.ciri} Yang diambil dari acuan: warna, corak, dan jumlah kepala; bentuk dari foto Anda.`;
+}
+// kata nama karakter di deskripsi atau kotak cari memilih acuannya; pilihan tangan tidak ditimpa
+function usulAcuan(teks) {
+  if (acuanDipilihSendiri) return;
+  const kalimat = ` ${teks.toLowerCase().replace(/[^a-z0-9-]+/g, " ")} `;
+  let terbaik = null, panjang = 0;
+  for (const a of daftarAcuan) for (const kata of a.kata)
+    if (kata.length > panjang && kalimat.includes(` ${kata} `)) { terbaik = a; panjang = kata.length; }
+  if (!terbaik) return;
+  $("#acuanAstra").value = terbaik.kode;
+  tampilAcuan();
+}
+fetch("data/astra_karakter.json").then(r => r.ok ? r.json() : null).then(data => {
+  if (!data) return;
+  daftarAcuan = data.karakter;
+  const grup = new Map();
+  for (const a of daftarAcuan) {
+    if (!grup.has(a.kelompok)) grup.set(a.kelompok, Object.assign(document.createElement("optgroup"), { label: a.kelompok }));
+    grup.get(a.kelompok).append(new Option(`${a.kode} ${a.nama}`, a.kode));
+  }
+  $("#acuanAstra").append(...grup.values());
+}).catch(() => {});
+$("#acuanAstra").addEventListener("change", () => { acuanDipilihSendiri = true; tampilAcuan(); });
+$("#cari").addEventListener("change", e => usulAcuan(e.target.value));
+$("#deskripsi").addEventListener("change", e => usulAcuan(e.target.value));
+
 const infoGaya = () => {
   const astra = form.elements.mode3d.value === "astra";
+  $("#kotakKarakter").hidden = !astra;
+  tampilAcuan();
   const orang = jenis && ["humanoid", "primata"].includes(jenis.keluarga);
   $("#mode3dInfo").textContent = !astra ? "Astra berlaku untuk manusia, humanoid, dan hewan."
     : orang ? "Sayap, telinga, ekor, dan benda di luar badan dijadikan lempeng tipis. Tiap bagian hanya ikut satu tulang."
@@ -828,7 +871,7 @@ $("#deskripsi").addEventListener("change", () => {
     ? "Dikenali: " + dikenali.join(", ") + " (setelan sudah disesuaikan)"
     : $("#deskripsi").value ? "Tidak ada kata kunci yang dikenali; setelan tidak berubah." : "";
 });
-$("#reset").onclick = () => isiForm(awalForm);
+$("#reset").onclick = () => { acuanDipilihSendiri = false; isiForm(awalForm); };
 
 // ---------- daftar centang pose ----------
 function isiCentang(wadah, nama, tercentang) {
@@ -911,11 +954,13 @@ form.addEventListener("submit", async e => {
   await sibuk(async () => {
     const tampilan = dipakai.map(p => ({ nama: p.nama, w: p.asli.width, h: p.asli.height, rgba: rgba(p) }));
     const p = utama();
+    // figur dari database tidak membaca isi foto: lewati audit, titik rangka, dan corak
+    const figur = param.mode3d === "astra" && punyaFigur(daftarAcuan.find(a => a.kode === param.acuan_astra));
     // Audit enam siluet lintas-sudut: peringatan, bukan penolakan otomatis.
     const enamNama = new Set(["depan", "belakang", "kiri", "kanan", "atas", "bawah"]);
     const dataEnam = tampilan.filter(v => enamNama.has(v.nama));
     const panelAudit = $("#hasilAuditKonsistensi");
-    if (dataEnam.length >= 2) {
+    if (dataEnam.length >= 2 && !figur) {
       try {
         const auditLintas = await panggil("audit_konsistensi_enam_tampilan", { tampilan: dataEnam });
         const peringatan = auditLintas.warnings ?? [];
@@ -939,8 +984,8 @@ form.addEventListener("submit", async e => {
       panelAudit.hidden = true;
     }
     // pada cetakan, titik hanya dikirim bila sudah pernah dibuat (dan mungkin digeser)
-    if (cetakan() === "katak" || lembarHewan()) {
-      // tidak ada titik rangka yang dikirim
+    if (cetakan() === "katak" || lembarHewan() || figur) {
+      // tidak ada titik rangka yang dikirim (figur sudah punya rangka sendiri)
     } else if (cetakan() ? p.titik && p.kunciTitik === kunciTitik() : param.gerak) {
       await siapkanTitik(p);
       param.titik = structuredClone(p.titik.titik);
@@ -950,7 +995,7 @@ form.addEventListener("submit", async e => {
     if (p.petak && !abaikanPanel12.bahan) tampilan.push({ nama: "petak_bahan", w: p.petak.width, h: p.petak.height,
       rgba: new Uint8Array(piksel(p.petak).data) });
     // pilihan otomatis hanya untuk pori kulit manusia
-    const corak = lembarHewan() && $("#corak").value === "auto" ? null : await ambilCorak?.(p.canvas);
+    const corak = figur || (lembarHewan() && $("#corak").value === "auto") ? null : await ambilCorak?.(p.canvas);
     if (corak) {
       tampilan.push(corak.tampilan);
       param.corak_kuat = corak.kuat;
@@ -1048,7 +1093,7 @@ function tampilkanInfo() {
   const baris = [
     `${j.l3} · ${s.polygon.toLocaleString("id")} ${s.jenis} · ${s.verteks.toLocaleString("id")} verteks · ` +
     `${s.segitiga_glb.toLocaleString("id")} segitiga di GLB · ${s.tertutup_rapat ? "tertutup rapat" : "ada celah"} · ` +
-    `${x} × ${y} × ${z} cm · ${s.tulang} sendi · ${s.gerakan} gerakan · ${s.helai ? `bulu 3D ${s.helai.toLocaleString("id")} helai · ` : ""}tampak: ${s.tampilan.map(n => s.acuan && s.acuan !== "depan" ? LABEL[n].replace(" (utama)", "") : LABEL[n]).join(", ")}`];
+    `${x} × ${y} × ${z} cm · ${s.tulang} sendi · ${s.gerakan} gerakan · ${s.helai ? `bulu 3D ${s.helai.toLocaleString("id")} helai · ` : ""}${s.tampilan.length ? "tampak: " + s.tampilan.map(n => s.acuan && s.acuan !== "depan" ? LABEL[n].replace(" (utama)", "") : LABEL[n]).join(", ") : "bentuk dari database"}`];
   if (s.cetakan?.jenis === "manusia") {
     const k = s.cetakan.kenali;
     const luar = k.luar === "mantel" ? "mantel, " : "";
@@ -1068,10 +1113,14 @@ function tampilkanInfo() {
     baris.push(`Cetakan ${s.cetakan.jenis}: garis luar cocok ${s.cetakan.cocok}%, sudut kamera ${Math.abs(s.cetakan.sudut)}°. ` +
       `${s.cetakan.terfoto}% permukaan memakai foto (termasuk cerminannya); sisanya diisi warna dan gambar tiruan.`);
   if (s.astra)
-    baris.push("Model Astra: bentuk bersendi yang simetris dengan warna rata, tanpa tekstur foto." +
+    baris.push((s.acuan_astra?.bertekstur
+      ? "Model Astra: bentuk bersendi dengan warna dan tekstur yang diambil dari gambar acuan."
+      : "Model Astra: bentuk bersendi yang simetris dengan warna rata, tanpa tekstur foto.") +
       (s.lempeng.length ? ` Bagian di luar badan dibuat sebagai ${s.lempeng.length} lempeng tipis.` : ""));
   if (s.proporsi)
     baris.push(s.proporsi.keterangan);
+  if (s.acuan_astra)
+    baris.push(s.acuan_astra.keterangan);
   if (s.pindaian)
     baris.push(`Pindaian tiga pasang tampak: depan–belakang ${s.pindaian.depan}%, samping kiri–kanan ${s.pindaian.samping}%, ` +
       `atas–bawah ${s.pindaian.atas}% (100% = paling dominan).`);

@@ -18,7 +18,7 @@
 </head>
 <body data-tahap="pilih" data-tab="gerak">
 <header>
-  <h1 class="identitas-aplikasi"><a id="beranda" href="./" title="Kembali ke awal dan mulai dari nol">Gambar3D</a><small id="versi-aplikasi" aria-label="Versi aplikasi">v0.3.34</small></h1>
+  <h1 class="identitas-aplikasi"><a id="beranda" href="./" title="Kembali ke awal dan mulai dari nol">Gambar3D</a><small id="versi-aplikasi" aria-label="Versi aplikasi">v0.3.38</small></h1>
   <a class="tautan-sampel" href="contoh/">Coba sampel GLB</a>
   <button type="button" id="toggleModeGlobal" class="mode-global" aria-label="Beralih ke pengaturan Advanced">Advanced</button>
   <ol id="langkah">
@@ -263,6 +263,11 @@
           <label class="gaya"><input type="radio" name="mode3d" value="detailed" checked><span><b>Detail</b><small>Bentuk mengikuti foto, tekstur asli</small></span></label>
           <label class="gaya"><input type="radio" name="mode3d" value="astra"><span><b>Astra</b><small>Simpel dan simetris, sendi bola, warna rata</small></span></label>
           <span class="kecil" id="mode3dInfo">Astra berlaku untuk manusia, humanoid, dan hewan.</span>
+          <div id="kotakKarakter" hidden>
+            <label>Acuan karakter (database Astra)<select name="acuan_astra" id="acuanAstra"><option value="">Tanpa acuan (bentuk dan warna dari foto)</option></select></label>
+            <img id="acuanGambar" alt="" loading="lazy" hidden>
+            <span class="kecil" id="acuanCiri"></span>
+          </div>
         </fieldset>
         <label class="cek"><input type="checkbox" name="gerak" checked> Pasang rangka dan gerakan</label>
         <label class="cek"><input type="checkbox" name="bulu" checked> Bulu 3D (binatang berbulu, tampak depan)</label>

@@ -1,3 +1,32 @@
+## 0.3.38 — 2026-12-27
+
+- Figur SA-088 MC dibuat ulang dari pencocokan terukur terhadap tiga sudut gambar acuan: bentuk, letak sendi, rambut, wajah, dan tekstur.
+  - Bentuk (tumpang-tindih siluet): 94% depan, 90% belakang, 95% serong.
+  - Warna (piksel yang cocok): 86% depan, 85% belakang, 86% serong. Target 90% untuk warna belum tercapai.
+  - Skor hanya dapat diukur pada tiga sudut acuan; sisi lain diperiksa dengan mata.
+  - Catatan acuan: pada tampak belakang, busur dan pisau ada di tangan yang berlawanan dengan tampak depan. Model mengikuti tampak depan.
+- Figur boleh bertekstur sendiri (satu petak per bidang, figur.uv_petak).
+
+## 0.3.37 — 2026-12-27
+
+- SA-088 MC kini punya figur sendiri (py/figur_orang.py) mengikuti gambar acuan: rambut, wajah, hoodie bertudung, sendi bola, sepatu, busur, dan pisau, dengan 17 sendi dan gerakan Idle, Walk, Run, Jump, Attack, Crouch.
+  - Saat acuan MC dipilih, foto tidak menentukan bentuk.
+
+## 0.3.36 — 2026-12-27
+
+- 26 acuan hewan (SA-001 s.d. SA-025 dan SA-030) kini punya figur sendiri (py/figur.py, figur_kaki4.py, figur_lain.py): kepala, telinga, badan, sendi, kaki, ekor, proporsi, warna, corak, dan pose dibangun mengikuti gambar acuan.
+  - Saat acuan hewan dipilih, foto yang diunggah tidak menentukan bentuk. "Tanpa acuan" tetap membentuk dari foto.
+  - Cukup foto depan; lembar samping/atas tidak wajib untuk figur acuan.
+- Acuan manusia tidak berubah. SA-014 pada jenis humanoid tetap memakai mesin orang.
+- Uji baru: tests/test_figur.py (mesh rapat, rangka, gerakan).
+
+## 0.3.35 — 2026-12-27
+
+- Database karakter Astra: 34 dari 118 karakter Sniper Arena (data/astra_karakter.json, gambar di data/astra_acuan/).
+  - Pilihan "Acuan karakter" pada gaya Astra: warna tiap bagian, corak (loreng, bintik, belang, sisik), dan jumlah kepala manusia mengikuti acuan. Bentuk tetap dari foto.
+  - Mata hewan Astra kini manik gelap tanpa putih mata, seperti gambar acuan.
+- Perbaikan: kaki belakang hewan berekor besar bisa melayang di belakang badan.
+
 ## 0.3.34 — 2026-12-27
 
 - Model Astra mengikuti Panduan Proporsi Astra Minimalist (data/proporsi_astra.json).

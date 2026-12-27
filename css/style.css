@@ -212,6 +212,10 @@ body[data-mode="simple"] #aturan>#kotakGaya{display:flex!important}
 #kotakGaya label.gaya small{font-size:.76rem;color:var(--redup)}
 #kotakGaya label.gaya:has(input:checked){border-color:var(--utama);background:#3b82f61c}
 #kotakGaya input{width:auto;margin:0;flex:none}
+#kotakKarakter{display:flex;flex-direction:column;gap:6px}
+#kotakKarakter[hidden]{display:none}
+#acuanGambar{width:100%;max-width:480px;border-radius:8px;display:block}
+#acuanGambar[hidden]{display:none}
 body[data-mode="simple"] #aturan #ok{width:100%;padding:12px;font-size:1rem}
 body[data-mode="advanced"] #ringkasanMode{display:none}
 #s-unggah #jatuh{padding:25px 12px}
