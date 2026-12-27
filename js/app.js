@@ -7,14 +7,14 @@ import { gambarMata } from "./mata.js";
 
 const $ = s => document.querySelector(s);
 const NAMA = ["depan", "belakang", "kiri", "kanan", "atas", "bawah", "miring", "miring2", "abaikan"];
-const LABEL = { depan: "Depan (utama)", belakang: "Belakang", kiri: "Samping kiri", kanan: "Samping kanan",
+const LABEL = { depan: "Depan", belakang: "Belakang", kiri: "Samping kiri", kanan: "Samping kanan",
   atas: "Atas", bawah: "Bawah", miring: "Miring", miring2: "Miring 2", abaikan: "Abaikan" };
 const form = $("#aturan");
 
 const potongan = [];   // {asli, alpha, canvas, nama, titik, kunciTitik}
 const riwayat = [];    // {hasil, param, foto, jenis}
 let viewer = null, versi = -1, jenis = null, klasifikasi = null;
-let lembar12Aktif = false, auditPanelAktif = [], pratinjauPanel12 = [], konfirmasiPanel12 = {}, abaikanPanel12 = {};
+let lembar12Aktif = false, auditPanelAktif = [], pratinjauPanel12 = [], abaikanPanel12 = {};
 let sumberDetail12 = { wajah_depan: null, bahan: null };
 
 // ---------- komunikasi dengan worker ----------
@@ -125,6 +125,7 @@ function segarkan(p) {
   const img = new ImageData(new Uint8ClampedArray(rgba(p)), p.asli.width, p.asli.height);
   p.canvas.getContext("2d").putImageData(img, 0, 0);
   delete p.titik;
+  delete p.mutu;
 }
 // kotak rapat di sekitar objek (sama dengan yang dipakai mesin Python)
 function kotakRapat(p) {
@@ -203,7 +204,6 @@ function perbaruiPratinjauPanel(nama, canvas) {
   const i = pratinjauPanel12.findIndex(x => x.nama === nama);
   const item = { nama, w, h, rgba: new Uint8Array(rgbaKecil) };
   if (i >= 0) pratinjauPanel12[i] = item; else pratinjauPanel12.push(item);
-  konfirmasiPanel12[nama] = false;
 }
 
 async function gantiPanelDetail(nama, file) {
@@ -215,13 +215,13 @@ async function gantiPanelDetail(nama, file) {
     const c = kanvas(Math.max(1, Math.round(bmp.width * sk)), Math.max(1, Math.round(bmp.height * sk)));
     c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
     if (c.width < 48 || c.height < 48) throw new Error("Gambar terlalu kecil. Gunakan gambar detail dengan resolusi lebih tinggi.");
-    if (nama === "wajah_depan" || nama === "wajah_kiri") {
+    if (nama === "wajah_depan") {
       const depan = potongan.find(p => p.nama === "depan");
       if (!depan) throw new Error("Tampilan depan belum tersedia.");
       depan.dekat = c;
       depan.mataDepan = null;
-      if (nama === "wajah_depan") sumberDetail12.wajah_depan = c;
-    } else if (nama === "bahan" || nama === "kulit") {
+      sumberDetail12.wajah_depan = c;
+    } else if (nama === "bahan") {
       const depan = potongan.find(p => p.nama === "depan");
       if (depan?.hewan) depan.petak = c;
       sumberDetail12.bahan = c;
@@ -253,7 +253,7 @@ async function gantiTampilanUtama(nama, file) {
     const baru = potongan.pop();
     // Pertahankan metadata khusus yang tidak berasal dari gambar tampilan.
     if (nama === "depan") {
-      if (lama.dekat && !abaikanPanel12.wajah_depan) baru.dekat = lama.dekat;
+      if (lama.dekat) baru.dekat = lama.dekat;
       if (lama.hewan) { baru.hewan = true; baru.petak = lama.petak; }
     }
     potongan[idx] = baru;
@@ -282,15 +282,13 @@ async function terimaLembar(c) {
   lembar12Aktif = true;
   auditPanelAktif = auditPanel;
   pratinjauPanel12 = Array.isArray(hasil.pratinjau_panel) ? hasil.pratinjau_panel : [];
-  konfirmasiPanel12 = Object.fromEntries(auditPanel.map(x => [x.nama, false]));
   abaikanPanel12 = Object.fromEntries(auditPanel.map(x => [x.nama, false]));
   const panelPerlu = auditPanel.filter(x => x.status === "perlu_diperiksa");
-  const panelUtama = auditPanel.filter(x => x.kelompok === "utama").length;
   if (auditPanel.length) {
     const catatan = panelPerlu.length
       ? `${panelPerlu.length} dari ${auditPanel.length} petak perlu pemeriksaan visual.`
-      : `${auditPanel.length} petak terdeteksi berisi gambar.`;
-    pesan(`Lembar terbaca. ${catatan} Pemeriksaan ini belum memastikan isi sesuai label; periksa enam tampilan utama sebelum membuat 3D.`, true);
+      : "";
+    pesan(`Lembar terbaca. ${catatan}`, true);
   }
   potongan.length = 0;
   let dekat = null;                                     // close-up wajah (kotak 7), untuk mempertajam wajah
@@ -338,10 +336,8 @@ async function terimaLembar(c) {
   const depan = potongan.find(p => p.nama === "depan");
   sumberDetail12.wajah_depan = dekat;
   sumberDetail12.bahan = petak;
-  if (depan && dekat && !abaikanPanel12.wajah_depan) depan.dekat = dekat;
-  if (depan && hasil.hewan) Object.assign(depan, {
-    hewan: true, petak: abaikanPanel12.bahan ? null : petak
-  });
+  if (depan && dekat) depan.dekat = dekat;
+  if (depan && hasil.hewan) Object.assign(depan, { hewan: true, petak });
   // bentuk mengikuti keempat foto, bukan cetakan manusia dari satu foto depan
   $("#caraBentuk").value = "siluet";
   // lembar manusia (juga yang berkostum) punya klasifikasi bawaan; jenis hewan harus dipilih pengguna
@@ -379,9 +375,9 @@ async function terima(files) {
     tampilkanPeriksa();
   });
   if (lembar) pesan(utama()?.hewan
-    ? "Lembar terbaca. Enam tampilan utama sudah dipisahkan. Periksa kecocokan tiap petak; klasifikasi hewan mungkin perlu dipilih sebelum membuat 3D."
-    : "Lembar terbaca. Periksa enam tampilan utama dan pastikan semuanya menunjukkan objek yang sama. Jika jenis objek belum dikenali, aplikasi akan meminta klasifikasi.", true);
-  else pesan("Gambar berhasil dipisahkan. Periksa label, arah, dan kecocokan enam tampilan utama sebelum membuat 3D.", true);
+    ? "Lembar terbaca. Periksa tiap gambar, lalu pilih jenis hewannya."
+    : "Lembar terbaca. Periksa tiap gambar.", true);
+  else pesan("Gambar berhasil dipisahkan. Periksa gambarnya.", true);
 }
 
 // ---------- 2. periksa ----------
@@ -399,7 +395,7 @@ function ubah(p, aksi) {
       a[putar ? i * h + (h - 1 - j) : j * w + (w - 1 - i)] = p.alpha[j * w + i];
   p.asli = c;
   p.alpha = a;
-  p.diperiksa = false;
+  delete p.pilihan;
   segarkan(p);
 }
 
@@ -410,7 +406,7 @@ const bukaKuas = buatKuas(
         h: p.asli.height, alpha: p.alpha.slice(), kuas: tanda, isiCelah: $("#isiCelah").checked });
       if (!alpha) throw new Error("Hasilnya kosong. Coret bagian yang ingin disimpan dengan warna hijau.");
       p.alpha = alpha;
-      p.diperiksa = false;
+      delete p.pilihan;
       segarkan(p);
     });
   },
@@ -445,148 +441,174 @@ function periksaFoto() {
   a.hidden = !teks;
 }
 
-function gambarKonfirmasiPanel() {
-  const area = $("#konfirm a"); // sentinel intentionally unused
+// ---------- kartu periksa: satu kartu persegi per gambar ----------
+const PILIHAN = [["pakai", "Pakai"], ["ragu", "Ragu"], ["tidak", "Tidak"]];
+const aktif = p => p.nama !== "abaikan" && p.pilihan !== "tidak";
+// petak detail yang benar-benar dibaca mesin; petak lain hanya arsip
+const detailDipakai = () => lembarHewan() ? ["wajah_depan", "bahan"] : ["wajah_depan"];
+const JUDUL_DETAIL = { wajah_depan: "Wajah depan", wajah_kiri: "Wajah samping", kulit: "Kulit", bahan: "Bahan",
+  pose_kiri: "Pose serong kiri", pose_kanan: "Pose serong kanan" };
+
+// isi gambar ditaruh di tengah bingkai 1:1
+function persegi(sumber, [x, y, w, h], latar) {
+  const s = 480, c = kanvas(s, s), g = c.getContext("2d");
+  if (latar) { g.fillStyle = latar; g.fillRect(0, 0, s, s); }
+  const k = s * 0.92 / Math.max(w, h);
+  g.drawImage(sumber, x, y, w, h, (s - w * k) / 2, (s - h * k) / 2, w * k, h * k);
+  return c;
 }
+function el(tag, kelas, teks) {
+  const e = document.createElement(tag);
+  if (kelas) e.className = kelas;
+  if (teks) e.textContent = teks;
+  return e;
+}
+function centang(teks, nilai, saatUbah) {
+  const l = el("label", "cek"), c = document.createElement("input");
+  c.type = "checkbox";
+  c.checked = nilai;
+  c.onchange = () => saatUbah(c.checked);
+  l.append(c, el("span", "", teks));
+  return l;
+}
+function tombolGanti(teks, saatPilih) {
+  const l = el("label", "tombol-ganti-panel", teks), f = document.createElement("input");
+  f.type = "file";
+  f.accept = "image/png,image/jpeg,image/webp";
+  f.hidden = true;
+  f.onchange = () => saatPilih(f.files?.[0]);
+  l.append(f);
+  return l;
+}
+function pilihanTombol(daftar, terpilih, saatPilih) {
+  const d = el("div", "pilihan-pakai");
+  d.setAttribute("role", "group");
+  for (const [nilai, teks] of daftar) {
+    const b = el("button", nilai, teks);
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(terpilih === nilai));
+    b.onclick = () => saatPilih(nilai);
+    d.append(b);
+  }
+  return d;
+}
+
+function nilaiKualitas(p, tempat) {
+  const tulis = q => {
+    const label = q.level === "good" ? "Baik" : q.level === "review" ? "Perlu dicek" : "Rendah";
+    tempat.textContent = `Kualitas: ${label} (${q.score})`;
+    tempat.title = q.warnings?.join(" ") ?? "";
+    tempat.hidden = q.level === "good";          // hanya tampil bila ada yang perlu diperhatikan
+    tempat.dataset.level = q.level;
+  };
+  if (p.mutu) return tulis(p.mutu);
+  tempat.textContent = "Menilai kualitas…";
+  panggil("nilai_referensi", { alpha: p.alpha, w: p.asli.width, h: p.asli.height })
+    .then(q => tulis(p.mutu = q))
+    .catch(() => { tempat.textContent = "Kualitas tidak dapat dinilai"; });
+}
+
+function kartuTampak(p, i) {
+  const banyak = potongan.length > 1;
+  const div = el("div", "potong");
+  div.dataset.pilihan = p.pilihan ?? "";
+  div.classList.toggle("utama-acuan", Boolean(p.utama));
+  const judul = el("strong", "", LABEL[p.nama] + (p.pilihan ? " ✓" : ""));
+  const kotak = kotakRapat(p);
+  const gambar = persegi(p.canvas, kotak[2] > 0 ? kotak : [0, 0, p.canvas.width, p.canvas.height]);
+  gambar.className = "papan";
+  div.append(judul, gambar);
+  if (banyak) {
+    div.append(pilihanTombol(PILIHAN, p.pilihan, nilai => {
+      p.pilihan = nilai;
+      if (nilai !== "pakai") p.utama = false;
+      gambarPotongan();
+    }));
+    div.append(centang("Acuan utama", Boolean(p.utama), v => {
+      p.utama = v;
+      if (v) p.pilihan = "pakai";
+      gambarPotongan();
+    }));
+  }
+  const pilih = document.createElement("select");
+  pilih.setAttribute("aria-label", "Tampak");
+  for (const n of NAMA) pilih.add(new Option(LABEL[n], n, false, n === p.nama));
+  pilih.onchange = () => { p.nama = pilih.value; delete p.pilihan; p.utama = false; gambarPotongan(); };
+  const tombol = el("div", "tombol");
+  for (const [label, aksi, ket] of [["⟳", "putar", "Putar"], ["⇋", "balik", "Balik"], ["🖌", "kuas", "Rapikan latar"], ["✕", "hapus", "Hapus"]]) {
+    const b = el("button", "", label);
+    b.type = "button";
+    b.title = ket;
+    b.setAttribute("aria-label", ket);
+    b.onclick = () => {
+      if (aksi === "kuas") return bukaKuas(p);
+      if (aksi === "hapus") potongan.splice(i, 1); else ubah(p, aksi);
+      gambarPotongan();
+    };
+    tombol.append(b);
+  }
+  const kualitas = el("p", "kecil kualitas-acuan");
+  nilaiKualitas(p, kualitas);
+  div.append(pilih, tombol);
+  if (lembar12Aktif && p.nama !== "abaikan") tombol.append(tombolGanti("Ganti", f => gantiTampilanUtama(p.nama, f)));
+  div.append(kualitas);
+  return div;
+}
+
+function kartuDetail(meta, dipakai) {
+  const nama = meta.nama, kartu = el("div", "potong detail");
+  kartu.append(el("strong", "", JUDUL_DETAIL[nama] ?? nama.replaceAll("_", " ")));
+  const asli = nama === "wajah_depan" ? sumberDetail12.wajah_depan : nama === "bahan" ? sumberDetail12.bahan
+    : sumberDetail12[nama];
+  let gambar = null;
+  if (asli) gambar = persegi(asli, [0, 0, asli.width, asli.height], "#e5e7eb");
+  else {
+    const q = pratinjauPanel12.find(x => x.nama === nama);
+    if (q) {
+      const c = kanvas(q.w, q.h);                        // petak utuh, tanpa dipotong
+      c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(q.rgba), q.w, q.h), 0, 0);
+      gambar = persegi(c, [0, 0, q.w, q.h], "#e5e7eb");
+    }
+  }
+  if (gambar) kartu.append(gambar);
+  if (meta.status === "perlu_diperiksa") kartu.append(el("p", "kecil", "Gambar tampak kosong atau samar."));
+  if (dipakai) {
+    kartu.dataset.pilihan = abaikanPanel12[nama] ? "tidak" : "pakai";
+    kartu.append(pilihanTombol([PILIHAN[0], PILIHAN[2]], kartu.dataset.pilihan, nilai => {
+      abaikanPanel12[nama] = nilai === "tidak";
+      gambarPotongan();
+    }));
+    kartu.append(tombolGanti("Ganti gambar", f => gantiPanelDetail(nama, f)));
+  }
+  return kartu;
+}
+
 function gambarPotongan() {
   periksaFoto();
   $("#petaPindai").replaceChildren();
-  const panelCheck = $("#konfirmasiPanel");
-  panelCheck.hidden = !lembar12Aktif;
-  $("#ringkasanPanel").hidden = !lembar12Aktif;
-  if (lembar12Aktif) {
-    const belum = potongan.filter(p => p.nama !== "abaikan" && !p.diperiksa).length;
-    const diabaikan = potongan.filter(p => p.nama === "abaikan").length;
-    $("#ringkasanPanel").textContent = `${potongan.length - diabaikan} petak aktif · ${belum} belum dikonfirmasi · ${diabaikan} diabaikan. Pemeriksaan teknis tidak sama dengan pemeriksaan kecocokan isi.`;
-    $("#daftarKonfirmasiPanel").replaceChildren(...potongan.map((p, i) => {
-      const label = document.createElement("label");
-      label.className = "cek konfirmasi-satu";
-      const input = document.createElement("input");
-      input.type = "checkbox";
-      input.checked = Boolean(p.diperiksa);
-      input.disabled = p.nama === "abaikan";
-      input.onchange = () => { p.diperiksa = input.checked; gambarPotongan(); };
-      const teks = document.createElement("span");
-      teks.textContent = `${LABEL[p.nama]} — ${p.nama === "abaikan" ? "tidak digunakan" : "isi sesuai label dan objek yang sama"}`;
-      label.append(input, teks);
-      return label;
-    }));
-    // Galeri visual 12 petak: konfirmasi isi setiap panel berdasarkan gambar, bukan label otomatis.
-    const galeri = document.createElement("div");
-    galeri.className = "galeri-panel12";
-    for (const meta of auditPanelAktif) {
-      const preview = pratinjauPanel12.find(x => x.nama === meta.nama);
-      const kartu = document.createElement("section");
-      kartu.className = "kartu-panel12";
-      const heading = document.createElement("strong");
-      heading.textContent = `${meta.nama.replaceAll("_", " ")} — ${meta.kelompok === "utama" ? "tampilan utama" : "detail"}`;
-      kartu.append(heading);
-      if (preview) {
-        // Data mentah RGBA dirender langsung melalui ImageData.
-        const canvas = document.createElement("canvas");
-        canvas.width = preview.w; canvas.height = preview.h;
-        canvas.className = "panel12-preview";
-        canvas.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(preview.rgba), preview.w, preview.h),0,0);
-        kartu.append(canvas);
-      }
-      {
-        const gantiLabel = document.createElement("label");
-        gantiLabel.className = "tombol-ganti-panel";
-        gantiLabel.textContent = meta.kelompok === "utama" ? "Ganti tampilan ini" : "Ganti gambar detail";
-        const fileInput = document.createElement("input");
-        fileInput.type = "file";
-        fileInput.accept = "image/png,image/jpeg,image/webp";
-        fileInput.hidden = true;
-        fileInput.onchange = async () => {
-          const file = fileInput.files?.[0];
-          if (meta.kelompok === "utama") await gantiTampilanUtama(meta.nama, file);
-          else await gantiPanelDetail(meta.nama, file);
-        };
-        gantiLabel.append(fileInput);
-        kartu.append(gantiLabel);
-      }
-      const status = document.createElement("small");
-      status.textContent = meta.alasan;
-      const label = document.createElement("label");
-      label.className = "cek";
-      const check = document.createElement("input");
-      check.type = "checkbox";
-      check.checked = Boolean(konfirmasiPanel12[meta.nama]);
-      check.onchange = () => {
-        konfirmasiPanel12[meta.nama] = check.checked;
-        const sisa = auditPanelAktif.filter(x => !konfirmasiPanel12[x.nama]).length;
-        $("#statusKonfirmasiPanel").textContent = sisa
-          ? `${sisa} dari 12 petak belum diperiksa.`
-          : "Semua 12 petak telah Anda periksa secara manual. Ini bukan pengenalan semantik otomatis.";
-      };
-      const teks = document.createElement("span");
-      teks.textContent = "Saya sudah memeriksa isi petak ini";
-      label.append(check, teks);
-      kartu.append(status, label);
-      if (meta.kelompok === "detail") {
-        const skipLabel = document.createElement("label");
-        skipLabel.className = "cek";
-        const skip = document.createElement("input");
-        skip.type = "checkbox";
-        skip.checked = Boolean(abaikanPanel12[meta.nama]);
-        skip.onchange = () => { abaikanPanel12[meta.nama] = skip.checked; };
-        const skipText = document.createElement("span");
-        skipText.textContent = "Abaikan petak detail ini bila isinya salah";
-        skipLabel.append(skip, skipText);
-        kartu.append(skipLabel);
-      }
-      galeri.append(kartu);
-    }
-    $("#daftarKonfirmasiPanel").append(galeri);
-    const belum12 = auditPanelAktif.filter(x => !konfirmasiPanel12[x.nama]).length;
-    $("#statusKonfirmasiPanel").textContent = belum12
-      ? `${belum12} dari 12 petak belum Anda periksa. Periksa gambar kecil ini, terutama wajah, tekstur, anggota tubuh, dan pose.`
-      : "Semua 12 petak telah Anda periksa secara manual. Ini bukan pengenalan semantik otomatis.";
-    $("#statusKonfirmasiPanel").hidden = false;
-    if (!belum) $("#statusKonfirmasiPanel").textContent = "Semua tampilan utama aktif telah dikonfirmasi. Ini konfirmasi manual, bukan verifikasi AI atas anatomi.";
-  }
-  $("#potongan").replaceChildren(...potongan.map((p, i) => {
-    const div = document.createElement("div");
-    div.className = "potong";
-    const c = potong(p.canvas, 0, 0, p.canvas.width, p.canvas.height);
-    c.className = "papan";
-    const judul = document.createElement("strong");
-    judul.textContent = "Tampak " + LABEL[p.nama].toLowerCase();
-    const pilih = document.createElement("select");
-    pilih.setAttribute("aria-label", "Tampak");
-    for (const n of NAMA) pilih.add(new Option(LABEL[n], n, false, n === p.nama));
-    pilih.onchange = () => { p.nama = pilih.value; p.diperiksa = false; judul.textContent = "Tampak " + LABEL[p.nama].toLowerCase(); gambarTitik(); gambarPotongan(); };
-    const tombol = document.createElement("div");
-    tombol.className = "tombol";
-    for (const [label, aksi, judul] of [["⟳", "putar", "Putar"], ["⇋", "balik", "Balik"], ["🖌", "kuas", "Rapikan latar"], ["✕", "hapus", "Hapus"]]) {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.textContent = label;
-      b.title = judul;
-      b.setAttribute("aria-label", judul);
-      b.onclick = () => {
-        if (aksi === "kuas") return bukaKuas(p);
-        if (aksi === "hapus") potongan.splice(i, 1); else ubah(p, aksi);
-        gambarPotongan();
-      };
-      tombol.append(b);
-    }
-    const kualitas = document.createElement("p");
-  kualitas.className = "kecil kualitas-acuan";
-  kualitas.textContent = "Menilai kualitas tampak…";
-  div.append(judul, c, pilih, kualitas, tombol);
-  // Skor bersifat diagnostik; tidak pernah menghapus atau mengabaikan tampak otomatis.
-  panggil("nilai_referensi", { alpha: p.alpha, w: p.asli.width, h: p.asli.height })
-    .then(q => {
-      const label = q.level === "good" ? "Baik" : q.level === "review" ? "Perlu diperiksa" : "Kualitas rendah";
-      kualitas.textContent = `Kualitas input: ${label} (${q.score}/100)` +
-        (q.warnings?.length ? " — " + q.warnings.join(" ") : "");
-      kualitas.dataset.level = q.level;
-    }).catch(err => { kualitas.textContent = "Skor kualitas tidak tersedia: " + err.message; });
-    return div;
-  }));
+  $("#potongan").replaceChildren(...potongan.map(kartuTampak));
+  const detail = lembar12Aktif ? auditPanelAktif.filter(x => x.kelompok === "detail") : [];
+  const dipakai = detail.filter(x => detailDipakai().includes(x.nama));
+  const arsip = detail.filter(x => !detailDipakai().includes(x.nama));
+  $("#konfirmasiPanel").hidden = !dipakai.length;
+  $("#daftarKonfirmasiPanel").replaceChildren(...dipakai.map(m => kartuDetail(m, true)));
+  $("#panelArsip").hidden = !arsip.length;
+  $("#daftarArsip").replaceChildren(...arsip.map(m => kartuDetail(m, false)));
+
+  const tampak = potongan.filter(p => p.nama !== "abaikan");
+  const belum = lembar12Aktif ? tampak.filter(p => !p.pilihan).length : 0;
+  const utamaDipilih = tampak.filter(p => p.utama && aktif(p)).map(p => LABEL[p.nama]);
+  $("#bilahPeriksa").hidden = potongan.length < 2;
+  $("#ringkasanPanel").textContent = (lembar12Aktif
+    ? (belum ? `${belum} dari ${tampak.length} belum dipilih` : "Semua sudah diperiksa") + " · " : "")
+    + (utamaDipilih.length ? "Acuan utama: " + utamaDipilih.join(", ") : "Acuan utama: otomatis");
+  $("#pakaiSemua").hidden = !belum;
   gambarTitik();
 }
+$("#pakaiSemua").onclick = () => {
+  for (const p of potongan) if (p.nama !== "abaikan") p.pilihan ??= "pakai";
+  gambarPotongan();
+};
 
 $("#pindai").onclick = () => sibuk(async () => {
   const p = utama();
@@ -642,7 +664,7 @@ function tambahLembar(sumber, alpha) {
 
 // ---------- mata hewan ----------
 const perluMata = () => lembarHewan() && ["kaki4", "primata"].includes(jenis?.keluarga)
-  && potongan.some(p => p.nama === "kiri");
+  && potongan.some(p => p.nama === "kiri") && form.elements.mode3d.value !== "astra";   // Astra tak perlu titik mata
 let diingatkanMata = false;
 async function aturMata() {
   const perlu = perluMata();
@@ -763,6 +785,7 @@ function bacaForm() {
   const p = {};
   for (const el of form.elements) {
     if (!el.name || el.tagName === "OUTPUT") continue;
+    if (el.type === "radio" && !el.checked) continue;
     if (el.type === "checkbox") p[el.name] = el.checked;
     else p[el.name] = el.type === "range" || ANGKA.includes(el.name) ? Number(el.value) : el.value;
   }
@@ -775,19 +798,24 @@ function isiForm(p) {
     if (el.type === "checkbox") el.checked = v; else el.value = v;
   }
   angka();
+  infoGaya();
 }
 function angka() {
   for (const r of form.querySelectorAll("input[type=range]")) r.parentElement.querySelector("output").value = r.value;
 }
 const awalForm = bacaForm();
 angka();
-const mode3d = $("#mode3d");
-const mode3dInfo = $("#mode3dInfo");
-if (mode3d) mode3d.addEventListener("change", () => {
-  mode3dInfo.textContent = mode3d.value === "astra"
-    ? "Astra memakai polygon 10.000–16.000 dan ketelitian 768, tanpa bulu 3D, dengan relief dan putaran dikurangi. Prosesnya bisa jauh lebih lama daripada Detailed."
-    : "Detailed mempertahankan pengaturan kualitas dan detail saat ini.";
-});
+const infoGaya = () => {
+  const astra = form.elements.mode3d.value === "astra";
+  const orang = jenis && ["humanoid", "primata"].includes(jenis.keluarga);
+  $("#mode3dInfo").textContent = !astra ? "Astra berlaku untuk manusia, humanoid, dan hewan."
+    : orang ? "Sayap, telinga, ekor, dan benda di luar badan dijadikan lempeng tipis. Tiap bagian hanya ikut satu tulang."
+      : jenis && !KELUARGA_HEWAN.includes(jenis.keluarga)
+        ? "Astra belum ada untuk jenis ini; model tetap dibuat dengan mesin Detail tanpa bulu 3D."
+        : "Susunan bentuk mengikuti kelompok hewan. Perlu foto depan dan samping; burung terbang, reptil, katak, " +
+          "laba-laba, dan pari juga perlu foto atas.";
+};
+form.addEventListener("change", e => { if (e.target.name === "mode3d") { infoGaya(); aturMata(); } });
 form.addEventListener("input", e => { if (e.target.id !== "deskripsi") angka(); });
 $("#deskripsi").addEventListener("change", () => {
   const { setelan, dikenali } = bacaDeskripsi($("#deskripsi").value);
@@ -838,24 +866,21 @@ form.addEventListener("submit", async e => {
     return pesan("Jenis objek belum dapat dipastikan otomatis. Pilih kategori dan sub-klasifikasi agar bentuk 3D tidak salah.", true);
   }
   if (lembar12Aktif) {
-    const belum12 = auditPanelAktif.filter(x => !konfirmasiPanel12[x.nama]);
-    if (belum12.length) {
-      $("#konfirmasiPanel").hidden = false;
-      $("#konfirmasiPanel").scrollIntoView({ behavior: "smooth", block: "center" });
-      return pesan(`Masih ada ${belum12.length} dari 12 petak yang belum diperiksa. Periksa galeri visual terlebih dahulu.`, true);
-    }
-    const belum = potongan.filter(p => p.nama !== "abaikan" && !p.diperiksa);
+    const belum = potongan.filter(p => p.nama !== "abaikan" && !p.pilihan);
     if (belum.length) {
-      $("#konfirmasiPanel").hidden = false;
-      $("#konfirmasiPanel").scrollIntoView({ behavior: "smooth", block: "center" });
-      return pesan(`Periksa dan konfirmasi ${belum.length} petak yang belum diperiksa sebelum membuat 3D. Enam tampilan utama dapat diganti satu per satu; petak detail yang salah dapat diabaikan.`, true);
+      $("#bilahPeriksa").scrollIntoView({ behavior: "smooth", block: "start" });
+      return pesan(`${belum.length} gambar belum dipilih (Pakai / Ragu / Tidak). Bila semuanya benar, tekan "Pakai semua".`, true);
     }
   }
-  const dipakai = potongan.filter(p => p.nama !== "abaikan");
+  const dipakai = potongan.filter(aktif);
   const nama = dipakai.map(p => p.nama);
-  if (!nama.includes("depan")) return pesan("Jadikan salah satu potongan sebagai 'Depan (utama)'.");
+  if (!nama.includes("depan")) return pesan("Gambar 'Depan' wajib dipakai.");
+  // mesin hewan memerlukan depan, atas, dan salah satu samping; tanpanya hasil jauh lebih buruk
+  const dibuang = n => potongan.some(p => p.nama === n && p.pilihan === "tidak") && !nama.includes(n);
+  if (lembar12Aktif && lembarHewan() && (dibuang("atas") || (!nama.includes("kiri") && !nama.includes("kanan") && (dibuang("kiri") || dibuang("kanan")))))
+    return pesan("Untuk hewan, Atas dan salah satu Samping tetap diperlukan. Pilih Ragu, bukan Tidak.", true);
   const ganda = nama.find((n, i) => nama.indexOf(n) !== i);
-  if (ganda) return pesan(`Ada dua potongan bernama '${LABEL[ganda]}'. Ubah salah satu.`);
+  if (ganda) return pesan(`Ada dua gambar berlabel '${LABEL[ganda]}'. Ubah salah satu.`);
 
   if (lembarHewan() && !KELUARGA_HEWAN.includes(jenis.keluarga)) {
     aturMode("advanced");
@@ -863,7 +888,9 @@ form.addEventListener("submit", async e => {
     return pesan("Foto ini terdeteksi sebagai hewan. Pilih klasifikasi hewan yang sesuai sebelum membuat 3D.", true);
   }
 
-  const param = { ...bacaForm(), ...paramJenis(), gerakan: tercentang("pilihPose"), deskripsi: $("#deskripsi").value };
+  const param = { ...bacaForm(), ...paramJenis(), gerakan: tercentang("pilihPose"), deskripsi: $("#deskripsi").value,
+    acuan_utama: dipakai.filter(p => p.utama).map(p => p.nama),
+    ragu: dipakai.filter(p => p.pilihan === "ragu").map(p => p.nama) };
   tahap("proses");
   if (perluMata()) {
     const mata = potongan.find(p => p.nama === "kiri").mata;
@@ -918,9 +945,9 @@ form.addEventListener("submit", async e => {
       await siapkanTitik(p);
       param.titik = structuredClone(p.titik.titik);
     }
-    if (p.dekat) tampilan.push({ nama: "wajah_dekat", w: p.dekat.width, h: p.dekat.height,
+    if (p.dekat && !abaikanPanel12.wajah_depan) tampilan.push({ nama: "wajah_dekat", w: p.dekat.width, h: p.dekat.height,
       rgba: new Uint8Array(piksel(p.dekat).data) });
-    if (p.petak) tampilan.push({ nama: "petak_bahan", w: p.petak.width, h: p.petak.height,
+    if (p.petak && !abaikanPanel12.bahan) tampilan.push({ nama: "petak_bahan", w: p.petak.width, h: p.petak.height,
       rgba: new Uint8Array(piksel(p.petak).data) });
     // pilihan otomatis hanya untuk pori kulit manusia
     const corak = lembarHewan() && $("#corak").value === "auto" ? null : await ambilCorak?.(p.canvas);
@@ -1040,10 +1067,24 @@ function tampilkanInfo() {
   else if (s.cetakan)
     baris.push(`Cetakan ${s.cetakan.jenis}: garis luar cocok ${s.cetakan.cocok}%, sudut kamera ${Math.abs(s.cetakan.sudut)}°. ` +
       `${s.cetakan.terfoto}% permukaan memakai foto (termasuk cerminannya); sisanya diisi warna dan gambar tiruan.`);
+  if (s.astra)
+    baris.push("Model Astra: bentuk bersendi yang simetris dengan warna rata, tanpa tekstur foto." +
+      (s.lempeng.length ? ` Bagian di luar badan dibuat sebagai ${s.lempeng.length} lempeng tipis.` : ""));
+  if (s.proporsi)
+    baris.push(s.proporsi.keterangan);
   if (s.pindaian)
     baris.push(`Pindaian tiga pasang tampak: depan–belakang ${s.pindaian.depan}%, samping kiri–kanan ${s.pindaian.samping}%, ` +
       `atas–bawah ${s.pindaian.atas}% (100% = paling dominan).`);
-  if (s.acuan in ACUAN_UTAMA) baris.push(ACUAN_UTAMA[s.acuan]);
+  const { param } = riwayat[versi];
+  const sebut = daftar => daftar.map(n => LABEL[n]).join(", ");
+  if (param.acuan_utama?.length)
+    baris.push(param.cetakan
+      ? "Acuan utama pilihan Anda tidak berpengaruh pada cara bentuk ini (cetakan hanya membaca tampak depan/belakang)."
+      : "Acuan utama pilihan Anda: " + sebut(param.acuan_utama) + ".");
+  else if (s.acuan in ACUAN_UTAMA) baris.push(ACUAN_UTAMA[s.acuan]);
+  if (s.lengan_kunci)
+    baris.push("Lengan tidak bisa dipisahkan dari badan (memegang benda, menyatu dengan sayap / jubah, atau ada anggota tambahan), jadi lengan tidak digerakkan supaya pakaian tidak melar, dan gerakan lengan (menembak, melambai, dll.) tidak dibuat. Untuk itu, pakai gambar depan dengan kedua tangan kosong dan terpisah dari badan (pose A).");
+  if (param.ragu?.length && !param.cetakan) baris.push("Ditandai ragu (hanya pelengkap): " + sebut(param.ragu) + ".");
   if (s.kemiripan) baris.push(...barisKemiripan(s.kemiripan));
   if (s.siluet)
     baris.push(`Penyempurnaan: kecocokan garis luar ${s.siluet.awal}% → ${s.siluet.akhir}% (${s.siluet.putaran} putaran).`);
@@ -1138,7 +1179,7 @@ function proyekKeData() {
     aturan: bacaForm(), pose: tercentang("pilihPose"),
     potongan: potongan.map(p => ({ nama: p.nama, asli: p.asli.toDataURL("image/png"), alpha: alphaKeGambar(p),
       titik: p.titik ?? null, kunciTitik: p.kunciTitik ?? null, dekat: p.dekat?.toDataURL("image/png") ?? null,
-      hewan: p.hewan ?? false, diperiksa: Boolean(p.diperiksa),
+      hewan: p.hewan ?? false, pilihan: p.pilihan ?? null, utama: Boolean(p.utama),
       petak: p.petak?.toDataURL("image/png") ?? null })),
   };
 }
@@ -1201,7 +1242,8 @@ $("#berkasProyek").onchange = async e => {
       if (d.dekat) p.dekat = await gambarDariUrl(d.dekat);
       if (d.hewan) p.hewan = true;
       if (d.petak) p.petak = await gambarDariUrl(d.petak);
-      p.diperiksa = Boolean(d.diperiksa);
+      p.pilihan = d.pilihan ?? (d.diperiksa ? "pakai" : undefined);
+      p.utama = Boolean(d.utama);
       baru.push([p, d]);
     }
     $("#kepala").value = data.kepala;
@@ -1284,6 +1326,7 @@ buatKlasifikasi(baru => {
   }
   aturManusia();
   isiPose();
+  infoGaya();
   for (const p of potongan) delete p.titik;
   periksaFoto();
   gambarTitik();

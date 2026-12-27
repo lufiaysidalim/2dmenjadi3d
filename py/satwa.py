@@ -974,7 +974,7 @@ def _panggang(v, q, nv, isi, foto, batas, petak_bahan, p, utama=None, muka=None,
             if nama == "atas":                       # mata di tepi foto atas tidak ikut ke pipi
                 tajam = np.clip((hadap - 0.8) / 0.2, 0, 1)
             pilih = np.where(Q[..., 2] > 0.7, tajam, pilih)
-        g = (pilih * terlihat * kali * (0.03 + 0.97 * alfa)).astype(np.float32)
+        g = (pilih * terlihat * kali * mesher.bobot_tampak(p, nama) * (0.03 + 0.97 * alfa)).astype(np.float32)
         if utama is not None:                     # muka: foto depan menang mutlak, supaya tidak ada wajah ganda
             muka_ = ((Q[..., 2] > utama[0]) & (Q[..., 1] > utama[1])
                      & (N[..., 2] > 0.22)).astype(np.float32)
@@ -1309,6 +1309,91 @@ def patok_garis_atas(F, tm, sm, tepi):
     return F.astype(np.float32)
 
 
+def _skor_mata(img):
+    """Kekuatan bercak mata (inti gelap, titik pantul) di ujung kiri dan kanan foto samping."""
+    k = 400 / max(img.shape[:2])
+    c = cv2.resize(img, None, fx=k, fy=k, interpolation=cv2.INTER_AREA)
+    a = c[..., 3] > 127
+    g = cv2.cvtColor(np.ascontiguousarray(c[..., :3]), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    dalam = cv2.erode(a.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
+    xs = np.flatnonzero(a.any(0))
+    lebar = xs[-1] - xs[0]
+    hasil = [0.0, 0.0]
+    for r in (4, 6, 9):
+        yy, xx = np.mgrid[-r * 2:r * 2 + 1, -r * 2:r * 2 + 1]
+        rr = np.hypot(xx, yy)
+        inti = (rr <= r * 0.8).astype(np.float32)
+        cincin = ((rr > r * 1.1) & (rr <= r * 1.9)).astype(np.float32)
+        mi = cv2.filter2D(g, -1, inti / inti.sum())
+        mc = cv2.filter2D(g, -1, cincin / cincin.sum())
+        maks = cv2.dilate(g, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1)))
+        gelap = np.clip(mc - mi, 0, None)
+        nilai = (gelap + 0.35 * np.clip(maks - mi - 40, 0, 120)) * (gelap > 12) * (mi < 110) * dalam
+        for i, lo in enumerate((xs[0], xs[-1] - 0.33 * lebar)):
+            sub = nilai[:int(0.85 * len(nilai)), int(lo):int(lo + 0.33 * lebar) + 1]
+            if sub.size:
+                hasil[i] = max(hasil[i], float(sub.max()))
+    return hasil
+
+
+def _warna_ujung(img, dari, sampai):
+    a = img[:, int(dari * img.shape[1]):int(sampai * img.shape[1])]
+    px = cv2.cvtColor(np.ascontiguousarray(a[..., :3]), cv2.COLOR_RGB2LAB)[a[..., 3] > 127]
+    h = np.histogramdd(px.astype(float), bins=(8, 12, 12), range=((0, 256), (80, 180), (80, 190)))[0]
+    return h / max(h.sum(), 1)
+
+
+def skor_hadap(img, depan, belakang, cara="rangka"):
+    """Positif bila kepala pada foto samping ada di kanan gambar.
+
+    Ujung kepala warnanya lebih mirip foto depan daripada foto belakang, punya mata, dan biasanya lebih
+    tinggi. Untuk hewan bersayap terbuka warnanya menyesatkan: dipakai mata di separuh bawah saja."""
+    if cara == "terbang":
+        bawah = img.copy()
+        bawah[:len(img) // 2, :, 3] = 0
+        kiri, kanan = _skor_mata(bawah)
+        return float((kanan - kiri) / max(kanan + kiri, 1))
+    a = img[..., 3] > 127
+    h, w = a.shape
+    atas = np.where(a.any(0), h - a.argmax(0), 0) / h
+    n = max(1, int(0.3 * w))
+    nilai = 0.3 * float(atas[-n:].max() - atas[:n].max())
+    kiri, kanan = _skor_mata(img)
+    nilai += 0.25 * (kanan - kiri) / max(kanan + kiri, 1)
+    if belakang is not None:
+        f, b = _warna_ujung(depan, 0, 1), _warna_ujung(belakang, 0, 1)
+        u, p = _warna_ujung(img, 0.7, 1), _warna_ujung(img, 0, 0.3)
+        sama = lambda x, y: float(np.minimum(x, y).sum())
+        nilai += (sama(u, f) - sama(u, b)) - (sama(p, f) - sama(p, b))
+    return float(nilai)
+
+
+def arahkan_samping(foto, cara="rangka"):
+    """Susun foto samping menurut arah kepala yang terbaca dari gambarnya (bukan dari nama kotaknya):
+    "kanan" = kepala di kanan gambar, "kiri" = kepala di kiri gambar.
+
+    Mengembalikan (foto baru, foto "kiri" asal ternyata berkepala di kanan)."""
+    nama = [n for n in ("kiri", "kanan") if n in foto]
+    if not nama:
+        return foto, False
+    satu = foto[nama[0]]
+    sama = [satu]
+    if len(nama) == 2:                                   # samakan arah kedua foto
+        lain = foto[nama[1]]
+        kecil = lambda v: cv2.resize(v, (128, 128), interpolation=cv2.INTER_AREA).astype(np.float32)
+        acuan = kecil(satu)
+        sama.append(min((lain, lain[:, ::-1]), key=lambda v: np.abs(kecil(v) - acuan).mean()))
+    skor = sum(skor_hadap(np.ascontiguousarray(c), foto["depan"], foto.get("belakang"), cara) for c in sama)
+    ke_kanan = [np.ascontiguousarray(c if skor >= 0 else c[:, ::-1]) for c in sama]
+    hasil = dict(foto)
+    hasil["kanan"] = ke_kanan[0]
+    if len(nama) == 2:
+        hasil["kiri"] = np.ascontiguousarray(ke_kanan[1][:, ::-1])
+    else:
+        hasil.pop("kiri", None)
+    return hasil, skor >= 0
+
+
 def _siapkan(tampilan, D):
     """Ukuran kisi (perbandingan) dan foto-foto yang sudah diarahkan."""
     foto = {n: _rapat(tampilan[n]) for n in SISI_FOTO if n in tampilan}
@@ -1318,10 +1403,8 @@ def _siapkan(tampilan, D):
             if n in foto:
                 foto[n] = _tengahkan(foto[n], batas)
     depan = foto["depan"]
-    kiri = foto.get("kiri")
-    kanan = foto.get("kanan")
-    # kotak "kiri" lembar: kepala di kiri gambar; "kanan": kepala di kanan gambar
-    samping = kanan if kanan is not None else kiri[:, ::-1]
+    foto, _ = arahkan_samping(foto, "terbang" if cara == "terbang" else "rangka")
+    samping = foto["kanan"]                              # selalu berkepala di kanan gambar
     lebar = depan.shape[1] / depan.shape[0]
     panjang = samping.shape[1] / samping.shape[0]
     atas, bawah = foto.get("atas"), foto.get("bawah")
@@ -1375,6 +1458,12 @@ def bangun(tampilan, p, lapor=lambda teks, persen: None):
     luas_pasangan = pindai_pasangan(foto, samping, lebar, panjang)
     diagnostik_pasangan = nilai_diagnostik_pasangan(foto, luas_pasangan)
     dominan = kelompok_utama(D, luas_pasangan, diagnostik_pasangan)
+    dipilih = set(p.get("acuan_utama") or ())
+    if dipilih:                        # pasangan dengan pilihan terbanyak; seri: ikut pilihan otomatis
+        jumlah = {k: len(dipilih & set(v)) for k, v in KELOMPOK.items()}
+        terbanyak = [k for k in jumlah if jumlah[k] == max(jumlah.values()) and jumlah[k]]
+        if terbanyak:
+            dominan = dominan if dominan in terbanyak else terbanyak[0]
     kiri = foto.get("kiri")
     fm0 = _gabung(foto["depan"], None if foto.get("belakang") is None else foto["belakang"][:, ::-1], 0.72)
     bawah_ = int(0.6 * len(fm0))                    # sela antarkaki: hanya menurut foto depan
@@ -1391,7 +1480,14 @@ def bangun(tampilan, p, lapor=lambda teks, persen: None):
 
     wajah = None
     if cara in ("kaki4", "sayap_tegak") and kiri is not None:
-        wajah = kepala_mata.cari_wajah(foto["depan"], p.get("wajah_dekat"), p.get("titik_wajah"))
+        titik_wajah = p.get("titik_wajah")
+        if titik_wajah and titik_wajah.get("mata_samping") and "kiri" in tampilan:
+            # titik diklik pada foto "kiri" asal; bila foto itu berkepala di kanan, cerminkan
+            asal = {n: _rapat(tampilan[n]) for n in ("depan", "belakang", "kiri", "kanan") if n in tampilan}
+            if arahkan_samping(asal, "terbang" if cara == "terbang" else "rangka")[1]:
+                x, y = titik_wajah["mata_samping"]
+                titik_wajah = dict(titik_wajah, mata_samping=(1 - x, y))
+        wajah = kepala_mata.cari_wajah(foto["depan"], p.get("wajah_dekat"), titik_wajah)
     tri_mode = p["topologi"] == "tri"
     target = int(np.clip(p["poligon"], 2000, 50000)) // (2 if tri_mode else 1)
     # Bentuk selalu dihitung pada resolusi tinggi (bagian tipis seperti kaki tidak hilang);
@@ -1469,7 +1565,7 @@ def bangun(tampilan, p, lapor=lambda teks, persen: None):
         lapor("Mencocokkan model dengan gambar acuan...", 70)
         v, atlas, kemiripan = cocokkan.berulang(
             v, q, atlas, foto, F.shape, dominan, None if muka is None else muka,
-            [n for n in pakai], lapor=lapor)
+            [n for n in pakai], lapor=lapor, pilihan=p)
         tri = mesher.segitigakan(v, q)
         nv = mesher.normal_verteks(v, tri)
 
@@ -1517,7 +1613,7 @@ def bangun(tampilan, p, lapor=lambda teks, persen: None):
             kualitas_tampilan=diagnostik_pasangan["view_quality"],
             skor_pasangan=diagnostik_pasangan["pair_scores"],
             keyakinan_acuan=diagnostik_pasangan["confidence"],
-            sumber_acuan="manual" if D.get("dominan") in KELOMPOK else "otomatis",
+            sumber_acuan="manual" if dipilih or D.get("dominan") in KELOMPOK else "otomatis",
             status_referensi=("perlu_review" if diagnostik_pasangan["pair_scores"].get(
                 dominan, {}).get("quality", 0.0) < 0.60 else "memadai"),
             audit_geometri=audit_mesh,

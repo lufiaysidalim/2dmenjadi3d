@@ -226,6 +226,34 @@ def sendi_otomatis(alpha):
                 round(float(np.clip(t[k][1] / H, 0, 1)), 4)] for k in TITIK}
 
 
+def lengan_menyatu(alpha, titik):
+    """Benar bila lengan memeluk badan atau memegang benda, sehingga tidak bisa digerakkan:
+    kedua tangan hasil tebakan tidak simetris dan salah satu lengan tidak terpisah dari badan."""
+    m = alpha > 127
+    ys, xs = np.nonzero(m)
+    h, w = m.shape
+    tinggi = (ys.max() - ys.min() + 1)
+    a, b, dada = (np.array([titik[k][0] * w, titik[k][1] * h]) / tinggi
+                  for k in ("ujung_tanganA", "ujung_tanganB", "dada"))
+    if abs((a[0] - dada[0]) + (b[0] - dada[0])) < 0.1 and abs(a[1] - b[1]) < 0.12:
+        return False
+    m = m[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    H = 400
+    W = max(20, round(m.shape[1] * H / m.shape[0]))
+    m = cv2.resize(m.astype(np.uint8) * 255, (W, H), interpolation=cv2.INTER_AREA) > 100
+    cx = np.median(np.nonzero(m[int(0.2 * H):int(0.4 * H)])[1])
+    baris = range(int(0.34 * H), int(0.6 * H))
+    for tanda in (-1, 1):                      # seberapa sering ada batang lengan terpisah di sisi ini
+        n = 0
+        for y in baris:
+            tepi = np.flatnonzero(np.diff(np.r_[0, m[y].astype(np.int8), 0])).reshape(-1, 2)
+            n += any(((x0 + x1) / 2 - cx) * tanda > 0.13 * H and 0.015 * H < x1 - x0 < 0.13 * H
+                     and not x0 <= cx < x1 for x0, x1 in tepi)
+        if n / len(baris) < 0.4:
+            return True
+    return False
+
+
 def _segmen(j):
     hasil = [(j, UJUNG[j])]
     if j == "pinggul":
@@ -235,9 +263,11 @@ def _segmen(j):
     return hasil
 
 
-def bobot(v_px, mask, titik_px, muka):
-    """Bobot kulit (skinning) untuk rangka humanoid."""
-    segmen = [[(titik_px[a], titik_px[b]) for a, b in _segmen(j)] for j in SENDI]
+def bobot(v_px, mask, titik_px, muka, lengan=True):
+    """Bobot kulit (skinning) untuk rangka humanoid. lengan=False: tulang lengan tidak dipakai
+    (badan tanpa lengan, karena lengannya mesh tersendiri)."""
+    segmen = [[] if not lengan and j.startswith(("bahu", "siku", "tangan")) else
+              [(titik_px[a], titik_px[b]) for a, b in _segmen(j)] for j in SENDI]
     return bobot_umum(v_px, mask, segmen, muka)
 
 

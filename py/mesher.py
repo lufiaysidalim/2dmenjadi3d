@@ -82,6 +82,18 @@ def rentang_per_baris(mask):
             ndimage.gaussian_filter1d(akhir, 1.2).astype(np.float32))
 
 
+def _buang_tonjolan(samping, H):
+    """Benda kurus yang menjorok di foto samping (senjata, tongkat, tali, ekor) jangan menentukan
+    tebal badan: tebal diambil per baris, jadi laras di depan dada membuat seluruh dada gemuk."""
+    d = max(3, int(0.075 * H)) | 1
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (d, d))
+    inti = cv2.morphologyEx(np.pad(samping, d).astype(np.uint8), cv2.MORPH_OPEN, kernel)[d:-d, d:-d] > 0
+    hasil = samping.copy()
+    daerah = slice(int(0.2 * H), int(0.66 * H))        # dada sampai paha; kepala dan kaki dibiarkan
+    hasil[daerah] = np.where(inti[daerah].any(axis=1)[:, None], inti[daerah], samping[daerah])
+    return hasil
+
+
 def _ramping_lengan(mask, half, c):
     """Foto samping menutupi lengan dengan badan, jadi tebal lengan dibatasi oleh lebarnya sendiri."""
     ys, xs = np.nonzero(mask)
@@ -135,12 +147,22 @@ def _ramping_lengan(mask, half, c):
     return half.astype(np.float32), c.astype(np.float32)
 
 
+def bobot_tampak(p, nama):
+    """Pilihan pengguna di halaman Periksa: acuan utama menang, yang ragu hanya melengkapi."""
+    if nama in (p.get("acuan_utama") or ()):
+        return 3.0
+    return 0.35 if nama in (p.get("ragu") or ()) else 1.0
+
+
 class Bentuk:
     """Semua peta 2D yang menentukan volume objek (satuan: piksel peta)."""
 
-    def __init__(self, tampilan, p, datar=None, garis=None, relief=None):
+    bobot = {}                  # tanpa pilihan pengguna: semua tampak setara
+
+    def __init__(self, tampilan, p, datar=None, garis=None, relief=None, tabung=False):
         """datar: (setengah_tebal) untuk benda mekanik berbentuk lempeng."""
         depan = tampilan["depan"]
+        self.bobot = {n: bobot_tampak(p, n) for n in ("kiri", "kanan", "atas", "bawah")}
         self.buang_serpih = p.get("keluarga") in ("humanoid", "primata")
         self.wajah = None
         temuan = wajah.cari(depan, p.get("wajah_dekat")) if datar is None and p.get("wajah", True) and self.buang_serpih else None
@@ -198,7 +220,9 @@ class Bentuk:
             self.sdf_atas = jarak_bertanda(am)
         kira = p.get("kira") if datar is None else None
         khusus = None
-        if kira and D is None and kira.get("bentuk") in ("putar", "kotak", "pipih"):
+        if tabung:                              # lengan: penampang bulat mengikuti lebarnya
+            khusus = np.sqrt(np.clip(d * (2 * R - d), 0, None)) * mask
+        elif kira and D is None and kira.get("bentuk") in ("putar", "kotak", "pipih"):
             khusus = perkiraan.bentuk_dasar(mask, d, kira["bentuk"], W, H)
         if khusus is not None:
             half = khusus.astype(np.float32)
@@ -238,7 +262,7 @@ class Bentuk:
             # satuan mesh: titik tengah foto = (0, 0), x ke kanan, y ke bawah
             self.wajah = dict(cx=temuan["cx"] * sk - W / 2, mata=temuan["mata"] * sk - H / 2,
                               mulut=temuan["mulut"] * sk - H / 2, R=temuan["R"] * sk,
-                              kuat=1.0 if temuan["kulit"] else 0.4)
+                              kuat=1.0 if temuan["kulit"] or temuan.get("pucat") else 0.4)
             # kepala jauh lebih lebar daripada wajah = memakai tudung / helm
             garis_mata = np.flatnonzero(mask[int(np.clip(self.wajah["mata"] + H / 2 + M, 0, besar[0] - 1))])
             tengah_x = self.wajah["cx"] + W / 2 + M
@@ -335,11 +359,13 @@ class Bentuk:
                 a = t[nama][..., 3]
                 if nama == "kanan":
                     a = a[:, ::-1]
-                daftar.append(a)
+                daftar.append((a, self.bobot.get(nama, 1.0)))
         if not daftar:
             return None
-        D = max(8, round(np.mean([a.shape[1] * H / a.shape[0] for a in daftar])))
-        return np.mean([ubah_ukuran(a, D, H).astype(np.float32) for a in daftar], axis=0) > 127
+        daftar, w = zip(*daftar)
+        D = max(8, round(np.average([a.shape[1] * H / a.shape[0] for a in daftar], weights=w)))
+        samping = np.average([ubah_ukuran(a, D, H).astype(np.float32) for a in daftar], axis=0, weights=w) > 127
+        return _buang_tonjolan(samping, H) if self.buang_serpih else samping
 
     def _gabung_atas(self, t, W, D):
         # Pada humanoid berdiri, kamera dari atas/bawah tidak menghasilkan siluet
@@ -389,12 +415,13 @@ class Bentuk:
                 }
             if nama == "bawah":
                 a = a[::-1]
-            daftar.append(a)
+            daftar.append((a, self.bobot.get(nama, 1.0)))
         if not daftar:
             return None
+        daftar, w = zip(*daftar)
         if D is None:
-            D = max(8, round(np.mean([a.shape[0] * W / a.shape[1] for a in daftar])))
-        return np.mean([ubah_ukuran(a, W, D).astype(np.float32) for a in daftar], axis=0) > 127
+            D = max(8, round(np.average([a.shape[0] * W / a.shape[1] for a in daftar], weights=w)))
+        return np.average([ubah_ukuran(a, W, D).astype(np.float32) for a in daftar], axis=0, weights=w) > 127
 
     def medan(self, res):
         """Volume F[x,y,z] bernilai positif di dalam objek, beserta koordinat tiap sumbunya.
@@ -876,14 +903,18 @@ def petakan_uv(v, q, bentuk, ada, p):
 
     # sisi lain hanya dipakai jika benar-benar difoto (atau cermin kiri/kanan)
     sel = 1.5 * np.linalg.norm(v[q[:, 1]] - v[q[:, 0]], axis=1).mean()
-    skor = np.where(depan, n[:, 2], -n[:, 2]) * 1.4
+    skor = np.where(depan, n[:, 2] * bobot_tampak(p, "depan") ** 0.35,
+                    -n[:, 2] * bobot_tampak(p, "belakang") ** 0.35) * 1.4
     samping = bool({"kiri", "kanan"} & ada)
     for nomor, nama, sumbu, tanda in ((2, "kiri", 0, -1), (3, "kanan", 0, 1),
                                       (4, "atas", 1, 1), (5, "bawah", 1, -1)):
         if not (nama in ada or (samping and sumbu == 0)):
             continue
-        nilai = n[:, sumbu] * tanda
-        pilih = (nilai > skor) & (nilai > 0.7) & _terlihat(pusat, sumbu, tanda, sel)
+        hadap = n[:, sumbu] * tanda
+        b = bobot_tampak(p, nama)                       # 3 = acuan utama, 0.35 = ragu
+        nilai = hadap * b ** 0.35
+        batas = 0.45 if b > 1 else 0.85 if b < 1 else 0.7
+        pilih = (nilai > skor) & (hadap > batas) & _terlihat(pusat, sumbu, tanda, sel)
         sisi[pilih], skor[pilih] = nomor, nilai[pilih]
 
     sisi[di_wajah] = 0

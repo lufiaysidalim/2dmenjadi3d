@@ -383,14 +383,20 @@ def _warnai(atlas, A, v, q, potret, acuan, pakai, bobot_tampak, kuat, lindung_z)
 
 
 def berulang(v, q, atlas, foto, ukuran, dominan="seimbang", muka=None, pakai=None,
-             maks=12, lapor=lambda teks, persen: None):
+             maks=12, lapor=lambda teks, persen: None, pilihan=None):
     """v dalam koordinat kisi. Mengembalikan (v, atlas, laporan)."""
     acuan = {n: _rapat(foto[n]) for n in TAMPAK if n in foto}
     pakai = [n for n in acuan if pakai is None or n in pakai]     # sisi yang boleh dipakai mengoreksi
     potret = Potret(ukuran)
     A = Atlas(atlas, len(q))
     utama = BIDANG.get(dominan, ())
+    pilihan = pilihan or {}
+    dipilih, ragu = set(pilihan.get("acuan_utama") or ()), set(pilihan.get("ragu") or ())
     bobot = {n: (1.0 if not utama or n in utama else 0.6) for n in acuan}
+    if dipilih:
+        bobot = {n: (1.0 if n in dipilih else 0.6) for n in acuan}
+    bobot.update({n: 0.35 for n in ragu if n in bobot})
+    pakai = [n for n in pakai if n not in ragu] or pakai                  # tampak ragu tidak mengubah bentuk
     # kepala tidak diubah: angka bisa naik sementara wajahnya justru rusak
     if muka is not None:
         lindung_z = muka["ez"] - 2.2 * muka["a"]

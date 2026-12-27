@@ -47,6 +47,13 @@ def _kulit(isi):
     return cv2.inRange(ycc, (50, 133, 77), (255, 180, 135)).mean() / 255
 
 
+def _pucat(isi):
+    """Wajah manusia pucat / abu-abu (bukan hijau, biru, dsb.): warnanya nyaris netral dan terang."""
+    lab = cv2.cvtColor(isi, cv2.COLOR_RGB2LAB).reshape(-1, 3).astype(np.float32)
+    L, a, b = np.median(lab, axis=0)
+    return bool(L > 110 and np.hypot(a - 128, b - 128) < 12)
+
+
 def cari_dekat(rgba):
     """Wajah pada foto close-up: dict seperti cari(), ditambah "kulit" (True bila berwarna kulit manusia)."""
     det = _detektor()
@@ -97,7 +104,8 @@ def cari(rgba, dekat=None):
         return None
     y, _, x, s, kulit = min(calon)                           # yang paling atas
 
-    return dict(_baca(abu, x, y, s), kulit=bool(kulit))
+    isi = rgba[int(y + 0.2 * s):int(y + 0.9 * s), int(x + 0.2 * s):int(x + 0.8 * s), :3]
+    return dict(_baca(abu, x, y, s), kulit=bool(kulit), pucat=bool(not kulit and _pucat(isi)))
 
 
 def _g(a, lebar):

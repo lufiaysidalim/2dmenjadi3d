@@ -374,6 +374,95 @@ def alpha(rgba):
     return penuh
 
 
+def alpha_licin(rgba):
+    """Jalur untuk objek pucat (kulit putih di depan latar abu muda): latar studio itu sangat licin,
+    sedangkan kulit dan kain berserat. Dipakai hanya bila alpha() biasa melubangi objek."""
+    rgb0 = cv2.cvtColor(rgba, cv2.COLOR_RGBA2RGB)
+    x0, y0, x1, y1 = _isi_foto(rgb0)
+    rgb = np.ascontiguousarray(rgb0[y0:y1, x0:x1])
+    abu = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    warni = rgb.max(2).astype(np.int16) - rgb.min(2)
+    rata = cv2.inpaint(rgb, _garis_kisi(abu, warni), 4, cv2.INPAINT_TELEA)
+    h, w = abu.shape
+    lembut = cv2.GaussianBlur(rata, (3, 3), 0)
+    g = cv2.cvtColor(lembut, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    m = cv2.blur(g, (5, 5))
+    sd = np.sqrt(np.maximum(cv2.blur(g * g, (5, 5)) - m * m, 0))        # "serat" di tiap piksel
+    tepi = np.zeros((h, w), bool)
+    tepi[:, :w // 12] = tepi[:, -w // 12:] = True
+    tepi[:h // 25] = True
+    pred = _warna_latar(rata, tepi)
+    if pred is None:
+        return None
+    halus = lembut.astype(np.float32)
+    beda = np.abs(halus - pred).max(2)
+    for s in (24, 12):                      # latar ditaksir ulang dari sekitarnya: lantai berbayang ikut
+        bobot = ((sd < 1.6) & (beda < 14)).astype(np.float32)
+        jumlah = cv2.GaussianBlur(bobot, (0, 0), s)
+        lokal = cv2.GaussianBlur(halus * bobot[..., None], (0, 0), s) / np.maximum(jumlah, 1e-6)[..., None]
+        beda = np.abs(halus - np.where(jumlah[..., None] > 0.02, lokal, pred)).max(2)
+    rona = cv2.cvtColor(lembut, cv2.COLOR_RGB2LAB)[..., 1:].astype(np.float32)
+    bobot = ((sd < 1.6) & (beda < 8)).astype(np.float32)
+    jumlah = np.maximum(cv2.GaussianBlur(bobot, (0, 0), 24), 1e-6)
+    ab = np.abs(rona - cv2.GaussianBlur(rona * bobot[..., None], (0, 0), 24) / jumlah[..., None]).max(2)
+
+    obj = ~(((sd < 2.0) & (beda < 10) & (ab < 2.5)) | ((beda < 7) & (ab < 1.8) & (sd < 6)))
+    obj = cv2.morphologyEx(obj.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    n, label, st, _ = cv2.connectedComponentsWithStats(obj)
+    if n < 2:
+        return None
+    obj = label == 1 + np.argmax(st[1:, cv2.CC_STAT_AREA])
+    o = obj.astype(np.uint8)
+    inti = cv2.erode(o, np.ones((9, 9), np.uint8)) > 0
+    mk = np.where(obj, cv2.GC_PR_FGD, cv2.GC_PR_BGD).astype(np.uint8)
+    mk[inti & (beda > 14)] = cv2.GC_FGD
+    mk[cv2.dilate(o, np.ones((5, 5), np.uint8)) == 0] = cv2.GC_BGD
+    mk[(beda < 4) & (ab < 1.2) & (sd < 3)] = cv2.GC_BGD
+    if not (mk == cv2.GC_FGD).any():
+        return None
+    cv2.setRNGSeed(0)
+    cv2.grabCut(rata, mk, None, np.zeros((1, 65)), np.zeros((1, 65)), 4, cv2.GC_INIT_WITH_MASK)
+    a = np.isin(mk, (cv2.GC_FGD, cv2.GC_PR_FGD)) & ~((beda < 5) & (ab < 1.5) & (sd < 4))
+    a = cv2.morphologyEx(a.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    n, label, st, _ = cv2.connectedComponentsWithStats(a)
+    if n < 2:
+        return None
+    a = label == 1 + np.argmax(st[1:, cv2.CC_STAT_AREA])
+    # lubang tertutup: celah sungguhan bertepi tegas (lengan, kaki); kulit sewarna latar bertepi lembut
+    n, label, st, _ = cv2.connectedComponentsWithStats((~a).astype(np.uint8), connectivity=4)
+    for j in range(1, n):
+        x, y, lb, tg, luas = st[j]
+        if x > 0 and y > 0 and x + lb < w and y + tg < h:
+            d = np.s_[max(y - 7, 0):y + tg + 7, max(x - 7, 0):x + lb + 7]
+            ini = (label[d] == j).astype(np.uint8)
+            cincin = (cv2.dilate(ini, np.ones((11, 11), np.uint8)) > 0) & (ini == 0)
+            if luas < 0.0002 * h * w or np.percentile(beda[d][cincin], 70) < 28:
+                a[d][ini > 0] = True
+    # pinggiran sewarna latar (lingkar putih di sekitar rambut) dikupas beberapa piksel
+    pudar = (beda < 14) & (ab < 4)
+    for _ in range(4):
+        dalam = cv2.erode(a.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+        a &= ~(~dalam & pudar)
+    penuh = np.zeros(rgba.shape[:2], np.uint8)
+    penuh[y0:y1, x0:x1] = a.astype(np.uint8) * 255
+    return penuh
+
+
+def _bagian_hilang(c, lama, baru):
+    """Seberapa banyak bagian dalam objek yang berserat (kulit, kain, bulu) dibuang alpha() biasa.
+    Bayangan lantai licin dan bagian terbawah tidak dihitung."""
+    g = cv2.GaussianBlur(cv2.cvtColor(c[..., :3], cv2.COLOR_RGB2GRAY).astype(np.float32), (3, 3), 0)
+    m = cv2.blur(g, (5, 5))
+    sd = np.sqrt(np.maximum(cv2.blur(g * g, (5, 5)) - m * m, 0))
+    dalam = cv2.erode((baru > 0).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+    ys = np.flatnonzero(dalam.any(1))
+    if not len(ys):
+        return 0.0
+    dalam[int(ys[0] + 0.85 * (ys[-1] - ys[0])):] = False
+    hilang = dalam & (sd > 4) & (True if lama is None else lama == 0)
+    return float(hilang.sum() / max(dalam.sum(), 1))
+
+
 def _bukti_depan(c):
     """Positif bila objek pada foto samping menghadap ke kanan gambar."""
     rgb, a = c[..., :3].astype(np.int16), c[..., 3] > 127
@@ -439,10 +528,17 @@ def tampilan(rgba, paksa=False):
     if k is None:
         return None
     hasil = {}
-    for nama, i in PAKAI.items():
-        x, y, w, h = k[i]
-        c = rgba[y:y + h, x:x + w].copy()
-        a = alpha(c)
+    petak = {nama: rgba[y:y + h, x:x + w].copy() for nama, (x, y, w, h) in ((n, k[i]) for n, i in PAKAI.items())}
+    mask = {nama: alpha(c) for nama, c in petak.items()}
+    # objek pucat dilubangi cara biasa: bila terbukti di salah satu tampak, semua pakai jalur licin
+    lain = {n: alpha_licin(petak[n]) for n in ("depan", "belakang", "kiri", "kanan")}
+    if any(m is not None and _bagian_hilang(petak[n], mask[n], m) > 0.07 for n, m in lain.items()):
+        for nama, c in petak.items():
+            m = lain[nama] if nama in lain else alpha_licin(c)
+            if m is not None:
+                mask[nama] = m
+    for nama, c in petak.items():
+        a = mask[nama]
         if a is None:
             continue
         # bagian yang sangat tipis (antena, sungut, kumis) ditebalkan sedikit supaya tidak putus di 3D

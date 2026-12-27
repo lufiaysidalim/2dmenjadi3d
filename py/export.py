@@ -67,15 +67,30 @@ def _segitiga(m):
     return muka[i, pola].reshape(-1, 3), uv[i, pola].reshape(-1, 3, 2)
 
 
+def _normal_sudut(m):
+    """Normal per sudut segitiga dari m["normal_sudut"], mengikuti pembelahan quad yang sama."""
+    ns = m.get("normal_sudut")
+    if ns is None:
+        return None
+    if m["muka"].shape[1] == 3:
+        return ns.reshape(-1, 3)
+    pola = np.where(_pilih_diagonal_quad(m["v"], m["muka"])[:, None, None],
+                    np.array([[0, 1, 3], [1, 2, 3]]), np.array([[0, 1, 2], [0, 2, 3]]))
+    return ns[np.arange(len(ns))[:, None, None], pola].reshape(-1, 3)
+
+
 def glb(m):
     tri, uv = _segitiga(m)
     sisi = m["sisi"] if m["muka"].shape[1] == 3 else np.repeat(m["sisi"], 2)
     # verteks dipisah hanya di sambungan tekstur (petak atau koordinat UV berbeda)
     kunci = np.c_[tri.ravel(), np.repeat(sisi, 3), np.round(uv.reshape(-1, 2) * 65535)].astype(np.int64)
+    sudut = _normal_sudut(m)                         # opsional: tepi tajam per muka
+    if sudut is not None:
+        kunci = np.c_[kunci, np.round(sudut * 511).astype(np.int64)]
     _, pertama, indeks = np.unique(kunci, axis=0, return_index=True, return_inverse=True)
     asal = tri.ravel()[pertama]
     pos = m["v"][asal].astype("<f4")
-    nor = m["normal"][asal].astype("<f4")
+    nor = (m["normal"][asal] if sudut is None else sudut[pertama]).astype("<f4")
     tex = uv.reshape(-1, 2)[pertama].astype("<f4")
     idx = indeks.ravel().astype("<u4")
     # tepi polygon dalam nomor verteks GLB (untuk tampilan garis)

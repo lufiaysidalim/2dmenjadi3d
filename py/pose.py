@@ -1467,7 +1467,7 @@ def _genggam(G, pos, P, s, sumbu):
     return dict(induk=SENDI.index(j), t=G[j].T @ (telapak - pos[j]), q=_quat(G[j].T @ M))
 
 
-def buat_klip(r, pilihan=None):
+def buat_klip(r, pilihan=None, kecuali=()):
     """Hasil: (daftar klip, daftar properti) siap ditulis ke GLB.
 
     pilihan: nama gerakan yang dibuat, urut sesuai daftar itu (None = semua).
@@ -1477,6 +1477,7 @@ def buat_klip(r, pilihan=None):
     if pilihan is not None:
         menurut = {d[0]: d for d in daftar}
         daftar = [menurut[n] for n in pilihan if n in menurut]
+    daftar = [d for d in daftar if d[0] not in kecuali]
     tebal_kasur = 0.09 * H
     diam = {j: np.eye(3) for j in SENDI}
     pos_awal = {j: r.P[j] for j in SENDI}
