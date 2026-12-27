@@ -18,7 +18,9 @@
 </head>
 <body data-tahap="pilih" data-tab="gerak">
 <header>
-  <h1><a id="beranda" href="./" title="Kembali ke awal dan mulai dari nol">Gambar3D</a></h1>
+  <h1 class="identitas-aplikasi"><a id="beranda" href="./" title="Kembali ke awal dan mulai dari nol">Gambar3D</a><small id="versi-aplikasi" aria-label="Versi aplikasi">v0.3.22</small></h1>
+  <a class="tautan-sampel" href="contoh/">Coba sampel GLB</a>
+  <button type="button" id="toggleModeGlobal" class="mode-global" aria-label="Beralih ke pengaturan Advanced">Advanced</button>
   <ol id="langkah">
     <li class="aktif">Unggah</li><li>Periksa</li><li>Proses</li><li>Hasil 3D</li>
   </ol>
@@ -62,32 +64,51 @@
     <div id="kiri">
       <!-- 1. unggah -->
       <section id="s-unggah" class="kartu">
-        <h2>Unggah gambar</h2>
-        <p class="kecil">Boleh satu gambar berisi beberapa tampak (beri jarak), beberapa file, atau tampak depan saja.</p>
+        <div class="intro-aplikasi">
+          <span class="label-langkah">MULAI DI SINI</span>
+          <h2>Buat model 3D dari gambar</h2>
+          <p class="kecil">Unggah gambar referensi. Gambar3D akan membaca tampilan, memisahkan objek, lalu memberi kesempatan untuk memeriksa sebelum membangun model.</p>
+        </div>
+        <div class="mode-pilih" role="group" aria-label="Cara penggunaan">
+          <button type="button" id="modeSimpel" class="mode-kartu aktif" aria-pressed="true">
+            <strong>Mode Simpel</strong><span>Otomatis dan dipandu</span><small>Disarankan untuk pengguna baru</small>
+          </button>
+          <button type="button" id="modeAdvanced" class="mode-kartu" aria-pressed="false">
+            <strong>Advanced</strong><span>Pengaturan manual lengkap</span><small>Untuk pengguna berpengalaman</small>
+          </button>
+        </div>
+        <div id="panduanSimpel" class="panduan-alur">
+          <div><b>1</b><span><strong>Unggah</strong><small>Pilih satu lembar 12 tampak atau beberapa foto.</small></span></div>
+          <div><b>2</b><span><strong>Periksa</strong><small>Pastikan enam tampilan utama sudah benar.</small></span></div>
+          <div><b>3</b><span><strong>Buat 3D</strong><small>Atur jenis objek bila diminta, lalu proses.</small></span></div>
+        </div>
         <label id="jatuh" for="berkas">
-          <strong>Pilih atau seret gambar</strong>
-          <span>PNG / JPG / WEBP</span>
+          <strong>Pilih gambar dari perangkat</strong>
+          <span>PNG, JPG, atau WEBP · Bisa pilih beberapa file</span>
         </label>
         <input type="file" id="berkas" accept="image/*" multiple>
-        <label>Jenis gambar
-          <select id="jenisUnggah">
-            <option value="auto">Otomatis (lembar 12 kotak dikenali sendiri)</option>
-            <option value="lembar">Lembar 12 kotak: manusia / kostum</option>
-            <option value="lembar_hewan">Lembar 12 kotak: hewan</option>
-            <option value="biasa">Foto biasa</option>
-          </select>
-        </label>
-        <label>Pemisahan background
-          <select id="metode">
-            <option value="otomatis">Otomatis</option>
-            <option value="polos">Warna polos</option>
-            <option value="rumit">Background rumit (GrabCut)</option>
-          </select>
-        </label>
-        <label class="cek"><input type="checkbox" id="isiCelah"> Isi lubang di dalam objek</label>
+        <p class="kecil" id="petunjukUnggah">Tips: untuk hasil lebih lengkap, gunakan lembar 12 tampak dengan objek yang sama dan arah kamera konsisten.</p>
+        <div id="pengaturanUnggahLanjut" hidden>
+          <label>Jenis gambar
+            <select id="jenisUnggah">
+              <option value="auto">Otomatis (disarankan)</option>
+              <option value="lembar">Lembar 12 kotak: manusia / kostum</option>
+              <option value="lembar_hewan">Lembar 12 kotak: hewan</option>
+              <option value="biasa">Foto biasa</option>
+            </select>
+          </label>
+          <label>Pemisahan background
+            <select id="metode">
+              <option value="otomatis">Otomatis</option>
+              <option value="polos">Warna polos</option>
+              <option value="rumit">Background rumit (GrabCut)</option>
+            </select>
+          </label>
+          <label class="cek"><input type="checkbox" id="isiCelah"> Isi lubang di dalam objek</label>
+        </div>
         <details id="kotakAcuan">
           <summary>Buat gambar acuan 12 kotak (prompt)</summary>
-          <p class="kecil">Aplikasi ini tidak membuat gambar. Salin prompt-nya, tempel di pembuat gambar pilihan Anda bersama gambar acuan kosong, lalu unggah hasilnya di sini. Lembar 12 kotak memberi foto depan, belakang, dan kedua samping, sehingga sisi itu tidak perlu ditebak.</p>
+          <p class="kecil">Gunakan acuan ini untuk membuat lembar referensi dengan AI. Usahakan semua tampilan menunjukkan objek yang sama, bukan versi atau anatomi yang berubah.</p>
           <a href="data/template12.png" download="acuan-12-kotak.png">Unduh gambar acuan kosong</a>
           <label>Untuk<select id="acuanJenis"><option value="kostum">Orang berkostum</option><option value="hewan">Hewan asli</option></select></label>
           <label id="acuanContoh">Contoh karakter<select id="acuanKarakter"><option value="">Isi sendiri</option></select></label>
@@ -104,10 +125,18 @@
 
       <!-- 2. hasil pemisahan per tampak -->
       <section id="s-periksa" class="kartu" hidden>
-        <h2>Bagian per tampak</h2>
+        <h2>Periksa gambar sebelum dibuat 3D</h2>\n        <p class="kecil">Cocokkan setiap potongan dengan labelnya. Jika ada gambar yang salah, ubah label, potong ulang, atau tandai Abaikan. Jangan lanjutkan bila tampilan utama saling bertentangan.</p>
         <p class="kecil">Periksa nama tiap potongan. <b>Depan (utama)</b> wajib ada: sudutnya mengikuti anjuran jenis objek.
           <b>Samping kiri</b> = depan objek di kanan gambar, <b>samping kanan</b> = depan di kiri, <b>atas</b> = depan di bawah,
           <b>bawah</b> = depan di atas, <b>miring</b> = sudut 3/4.</p>
+        <div id="ringkasanPanel" class="ringkasan-panel" hidden></div>
+        <div id="konfirmasiPanel" class="konfirmasi-panel" hidden>
+          <strong>Konfirmasi enam tampilan utama</strong>
+          <p class="kecil">Aplikasi dapat memotong enam tampilan geometri, tetapi belum memahami isi gambar seperti manusia. Cocokkan depan, belakang, atas, bawah, kiri, dan kanan. Jika salah, ubah label atau abaikan tampilan tersebut.</p>
+          <div id="daftarKonfirmasiPanel"></div>
+          <p id="statusKonfirmasiPanel" class="anjuran awas" role="status"></p>
+        </div>
+        <div id="hasilAuditKonsistensi" class="hasil-audit-konsistensi" role="status" hidden></div>
         <div id="potongan"></div>
         <details id="manual">
           <summary>Potong manual</summary>
@@ -125,7 +154,7 @@
 
       <!-- klasifikasi dan deskripsi: tampil sejak awal -->
       <section id="s-jenis" class="kartu">
-        <h2>Klasifikasi &amp; deskripsi</h2>
+        <h2>Jenis objek &amp; deskripsi</h2>\n        <p class="kecil">Mode Simpel akan mengisi otomatis jika jenis objek sudah dikenali. Jika belum, pilih klasifikasi di sini agar mesin menggunakan bentuk yang sesuai.</p>
         <label id="kotakDeskripsi">Deskripsi objek
           <textarea id="deskripsi" rows="2" placeholder="Contoh: halus, logam, simetris, tinggi 20 cm"></textarea>
           <span id="dikenali" class="kecil"></span>
@@ -220,7 +249,7 @@
 
       <!-- aturan: dipakai sebelum dan sesudah proses -->
       <form id="aturan" class="kartu" hidden>
-        <h2 id="judulAturan">Typologi, polygon &amp; pose</h2>
+        <h2 id="judulAturan">Pengaturan pembuatan 3D</h2>\n        <p class="kecil" id="ringkasanMode">Mode Simpel memakai setelan awal yang aman. Buka Advanced di bagian awal untuk mengubah parameter teknis.</p>
         <label>Model generator 3D
           <select name="mode3d" id="mode3d">
             <option value="detailed" selected>Detailed 3D — mesin existing</option>
@@ -304,7 +333,7 @@
           <input type="range" id="laju" min="0.1" max="2" step="0.1" value="1"></label>
       </section>
       <section id="s-unduh" class="kartu" hidden>
-        <h2>Hasil</h2>
+        <h2>Model 3D selesai</h2>\n        <p class="kecil">Putar model untuk memeriksa bentuk dari berbagai arah. Jika ada bagian yang kurang tepat, ubah pengaturan lalu proses ulang.</p>
         <div id="statistik" class="kecil"></div>
         <fieldset id="kotakUnduhPose" hidden>
           <legend>Pose yang diunduh</legend>

@@ -97,6 +97,11 @@ const perintah = {
     lapor("Memeriksa kelengkapan dan kualitas enam foto referensi...");
     return keJs(py.audit_referensi_enam_tampilan(tampilan));
   },
+  async audit_konsistensi_enam_tampilan({ tampilan }) {
+    const py = await siapkanPython();
+    lapor("Membandingkan ukuran dan kemiripan siluet enam tampilan...");
+    return keJs(py.audit_konsistensi_enam_tampilan(tampilan));
+  },
   async bangun_visual_hull_enam_tampilan({ masks, resolusi = 32, penghalusan = 0 }) {
     const py = await siapkanPython();
     lapor("Membangun kandidat volume dari irisan enam siluet...");
